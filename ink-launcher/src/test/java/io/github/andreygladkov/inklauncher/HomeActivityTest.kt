@@ -34,6 +34,7 @@ import io.github.andreygladkov.ink.assertPureBlackAndWhite
 import io.github.andreygladkov.ink.contentRoot
 import io.github.andreygladkov.ink.find
 import io.github.andreygladkov.ink.firstOnPages
+import io.github.andreygladkov.ink.idleUntil
 import io.github.andreygladkov.ink.render
 import io.github.andreygladkov.ink.ui.DottedDrawable
 import io.github.andreygladkov.ink.ui.InkButton
@@ -54,6 +55,7 @@ import io.github.andreygladkov.inklauncher.notify.InkNotification
 import io.github.andreygladkov.inklauncher.notify.InkNotificationListener
 import io.github.andreygladkov.inklauncher.notify.NotificationFeed
 import io.github.andreygladkov.inklauncher.screentime.AppCategory
+import io.github.andreygladkov.inklauncher.screentime.TimeKind
 import io.github.andreygladkov.inklauncher.settings.SettingsActivity
 import io.github.andreygladkov.inklauncher.ui.ActionSheet
 import io.github.andreygladkov.inklauncher.ui.AllAppsScreen
@@ -64,6 +66,8 @@ import io.github.andreygladkov.inklauncher.ui.FolderScreen
 import io.github.andreygladkov.inklauncher.ui.HomeScreen
 import io.github.andreygladkov.inklauncher.ui.NotificationsScreen
 import io.github.andreygladkov.inklauncher.ui.PagerBar
+import io.github.andreygladkov.inklauncher.ui.KindToggle
+import io.github.andreygladkov.inklauncher.ui.ScreenTimeChart
 import io.github.andreygladkov.inklauncher.ui.ScreenTimeScreen
 import io.github.andreygladkov.inklauncher.ui.ScreenTimeView
 import io.github.andreygladkov.inklauncher.ui.SearchHeader
@@ -308,6 +312,36 @@ class HomeActivityTest {
         assertTrue(contentRoot(activity).find<AllAppsScreen>().single().find<InkButton>().none { it.contentDescription == "Настройки" })
     }
 
+    @Test fun allAppsShowsNoHeaderUntilItsMagnifierInThePageRowIsTapped() {
+        val activity = open()
+        activity.showAllApps()
+        val screen = contentRoot(activity).find<AllAppsScreen>().single()
+        val header = screen.find<SearchHeader>().single()
+        assertFalse(header.isShown)
+        screen.find<InkButton>().single { it.contentDescription == "Поиск по названию" }.performClick()
+        assertTrue(header.isShown)
+        assertTrue(header.close())
+        assertFalse(header.isShown)
+    }
+
+    @Test fun notificationsClearAndOpenSettingsFromThePageRowWithNoHeader() {
+        grantNotificationAccess()
+        NotificationFeed.publish(listOf(InkNotification("a", "com.mail", "Письмо", "Привет", 2)))
+        val activity = open()
+        arrow(activity, "Предыдущая страница").performClick()
+        laidOut(activity)
+        val screen = contentRoot(activity).find<NotificationsScreen>().single()
+        assertTrue(screen.find<InkTextView>().none { it.tag == "ink_header_title" })
+        val clear = screen.find<InkButton>().single { it.contentDescription == "Очистить всё" }
+        assertTrue(windowRect(clear).left < windowRect(homeButton(screen)).left)
+        clear.performClick()
+        assertEquals("Очистить всё?", clear.text.toString())
+        assertTrue(clear.isSelected)
+        assertTrue(screen.find<InkTextView>().any { it.text.toString() == "Письмо" })
+        screen.find<InkButton>().single { it.contentDescription == "Настройки" }.performClick()
+        assertEquals(SettingsActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
+    }
+
     @Test fun theRightArrowOnTheLastPageOpensAllAppsInOrder() {
         val activity = open()
         arrow(activity, "Следующая страница").performClick()
@@ -370,6 +404,23 @@ class HomeActivityTest {
         picking.showAllApps(target = Spot(Sheet.Page(0), 0, 0))
         assertEquals(listOf("Почта"), listed(search(picking, "поч")))
         assertEquals(null, shadowOf(picking).nextStartedActivity)
+    }
+
+    @Test fun aKeyboardLeftOpenByAnotherAppIsHiddenWhenTheHomeScreenIsBackButNotOverASearch() {
+        val activity = open()
+        val manager = context.getSystemService(InputMethodManager::class.java)
+        val keyboard = shadowOf(manager)
+        manager.showSoftInput(contentRoot(activity), 0)
+        assertTrue(keyboard.isSoftInputVisible)
+        activity.onWindowFocusChanged(true)
+        assertTrue(!keyboard.isSoftInputVisible)
+
+        context.inkPrefs().edit().putBoolean(LauncherPrefs.SEARCH_AT_ONCE, true).commit()
+        activity.showAllApps()
+        laidOut(activity)
+        assertTrue(keyboard.isSoftInputVisible)
+        activity.onWindowFocusChanged(true)
+        assertTrue(keyboard.isSoftInputVisible)
     }
 
     @Test fun allAppsCanOpenWithTheSearchAndKeyboardReady() {
@@ -848,8 +899,7 @@ class HomeActivityTest {
         shadowOf(context.packageManager).removeActivity(ComponentName(chat.packageName, chat.className))
         install(moved, "Чат")
         activity.sendBroadcast(Intent(Intent.ACTION_PACKAGE_REPLACED, android.net.Uri.fromParts("package", chat.packageName, null)).setPackage(context.packageName))
-        shadowOf(Looper.getMainLooper()).idle()
-        assertEquals(moved, (store.load()!!.find(1)!!.tile as AppTile).app)
+        idleUntil { (store.load()!!.find(1)!!.tile as AppTile).app == moved }
     }
 
     @Test fun anUninstalledAppLeavesTheHomeScreen() {
@@ -875,9 +925,10 @@ class HomeActivityTest {
         shadowOf(context.packageManager).removeActivity(ComponentName(chat.packageName, chat.className))
         shadowOf(context.packageManager).removePackage(chat.packageName)
         activity.sendBroadcast(Intent(Intent.ACTION_PACKAGE_REMOVED, android.net.Uri.fromParts("package", chat.packageName, null)).setPackage(context.packageName))
-        shadowOf(Looper.getMainLooper()).idle()
-        laidOut(activity)
-        assertEquals(listOf("Карты", "Почта"), listed(screen))
+        idleUntil {
+            laidOut(activity)
+            listed(screen) == listOf("Карты", "Почта")
+        }
         assertNotNull(homeTile.parent)
     }
 
@@ -1062,7 +1113,7 @@ class HomeActivityTest {
         laidOut(activity)
         val texts = screen.find<InkTextView>().map { it.text.toString() }
         assertTrue("Сегодня" in texts && "Вчера" in texts, "$texts")
-        assertTrue("Залип 0 мин · По делу 41 мин\n0 разблокировок" in texts, "$texts")
+        assertTrue("Залип 0 мин · По делу 41 мин · Не считать 0 мин · Всего 41 мин\n0 разблокировок" in texts.map { it.replace('\u00A0', ' ') }, "$texts")
 
         screen.find<InkButton>().single { it.text.toString() == "По приложениям" }.performClick()
         laidOut(activity)
@@ -1082,6 +1133,38 @@ class HomeActivityTest {
         assertTrue("1 мин · Не считать" in screen.find<InkTextView>().map { it.text.toString() })
         assertEquals("0 мин", screenTimeTile(activity).usage!!.onPurpose)
         assertPureBlackAndWhite(render(contentRoot(activity)))
+    }
+
+    @Test fun theScreenTimeScreenChartsTheWeekAndItsFilterHidesAKindOnlyThere() {
+        seed(HomeLayout().place(ScreenTimeTile(1), Spot(Sheet.Page(0), 0, 0, 2, 1)))
+        grantUsageAccess()
+        usage(reader.packageName, now - 50 * MINUTE, now - 10 * MINUTE)
+        val activity = openAtNoon()
+        screenTimeTile(activity).performClick()
+        val screen = contentRoot(activity).find<ScreenTimeScreen>().single()
+        laidOut(activity)
+        val chart = screen.find<ScreenTimeChart>().single()
+        assertEquals(7, chart.days.size)
+        assertEquals(chart.days.last(), chart.days.single { it.isToday })
+        assertTrue(chart.days.all { it.label.length <= 3 }, "${chart.days}")
+        assertEquals(TimeKind.entries, chart.kinds)
+        assertTrue(chart.isShown)
+
+        val uncounted = screen.find<KindToggle>().single { it.kind == TimeKind.UNCOUNTED }
+        assertTrue(uncounted.createAccessibilityNodeInfo().let { it.isCheckable && it.isChecked })
+        uncounted.performClick()
+        laidOut(activity)
+        val rest = listOf(TimeKind.DRIFTING, TimeKind.ON_PURPOSE, TimeKind.TOTAL)
+        assertFalse(uncounted.createAccessibilityNodeInfo().isChecked)
+        assertEquals(rest, chart.kinds)
+        assertEquals("40 мин", screenTimeTile(activity).usage!!.onPurpose)
+        assertTrue("Залип\u00A00\u00A0мин · По\u00A0делу\u00A040\u00A0мин · Всего\u00A040\u00A0мин\n0 разблокировок" in screen.find<InkTextView>().map { it.text.toString() })
+        assertPureBlackAndWhite(render(contentRoot(activity)))
+
+        screen.find<InkButton>().single { it.text.toString() == "По приложениям" }.performClick()
+        laidOut(activity)
+        assertFalse(chart.isShown)
+        assertEquals(rest, TimeKind.shown(activity))
     }
 
     private fun grantUsageAccess() = usageAccess(AppOpsManager.MODE_ALLOWED)

@@ -50,8 +50,11 @@ class FakeContactsProvider : ContentProvider() {
     }
 
     private fun phoneLookup(number: String, projection: Array<out String>): Cursor {
-        val digits = number.filter(Char::isDigit).takeLast(10)
-        val match = data.firstOrNull { it[Data.MIMETYPE] == Phone.CONTENT_ITEM_TYPE && (it[Data.DATA1] as String).filter(Char::isDigit).endsWith(digits) }
+        val digits = number.filter(Char::isDigit).let { if (strictLookup) it else it.takeLast(10) }
+        val match = data.firstOrNull { row ->
+            val stored = (row[Data.DATA1] as String).filter(Char::isDigit)
+            row[Data.MIMETYPE] == Phone.CONTENT_ITEM_TYPE && if (strictLookup) stored == digits else stored.endsWith(digits)
+        }
         val contact = match?.let { row -> contacts.first { it[Contacts._ID] == row[Data.CONTACT_ID] } }
         return MatrixCursor(projection).apply {
             if (contact != null) addRow(projection.map { if (it == "display_name") contact[Contacts.DISPLAY_NAME_PRIMARY] else contact[Contacts._ID] })
@@ -77,7 +80,18 @@ class FakeContactsProvider : ContentProvider() {
             else -> null
         }
     }
-    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?) = 0
+    override fun delete(uri: Uri, selection: String?, selectionArgs: Array<out String>?): Int {
+        require(Manifest.permission.WRITE_CONTACTS)
+        val segments = uri.pathSegments
+        check(segments.size == 2 && segments[0] == "contacts") { "unexpected delete $uri" }
+        val id = segments[1].toLong()
+        if (id in refusedDeletes) return 0
+        if (!contacts.removeAll { it[Contacts._ID] == id }) return 0
+        rawContacts.removeAll { it[RawContacts.CONTACT_ID] == id }
+        data.removeAll { it[Data.CONTACT_ID] == id }
+        context!!.contentResolver.notifyChange(Contacts.CONTENT_URI, null)
+        return 1
+    }
     override fun update(uri: Uri, values: ContentValues?, selection: String?, selectionArgs: Array<out String>?) = 0
 
     companion object {
@@ -87,8 +101,16 @@ class FakeContactsProvider : ContentProvider() {
         val inserted = ArrayList<Map<String, Any?>>()
         var failInserts = false
 
+        /** Contacts the provider keeps, as it does those of read-only accounts. */
+        val refusedDeletes = HashSet<Long>()
+
+        /** Compares whole numbers in phone_lookup, as firmwares with strict number comparison do. */
+        var strictLookup = false
+
         fun reset() {
             failInserts = false
+            refusedDeletes.clear()
+            strictLookup = false
             inserted.clear()
             contacts.clear()
             rawContacts.clear()

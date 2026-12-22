@@ -18,6 +18,7 @@ import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkButtonRow
 import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkHeader
+import io.github.andreygladkov.ink.ui.InkScrollPager
 import io.github.andreygladkov.ink.ui.InkSettings
 import io.github.andreygladkov.ink.ui.InkWindow
 import io.github.andreygladkov.ink.ui.TimeInput
@@ -54,15 +55,21 @@ class AlarmEditActivity : AutosaveActivity() {
         ringtone = savedInstanceState?.let(::restoredRingtone) ?: original.ringtone
         vibrates = savedInstanceState?.getBoolean(STATE_VIBRATES, original.vibrates) ?: original.vibrates
         timeState = savedInstanceState?.getBundle(STATE_TIME)
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(body())
+        }
+        val pager = InkScrollPager(this, scroll).apply {
+            addStart(InkHeader.save(this@AlarmEditActivity, ::leave))
+            addEnd(InkHeader.cancel(this@AlarmEditActivity, ::finish))
+        }
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(header())
-            addView(ScrollView(this@AlarmEditActivity).apply {
-                isVerticalScrollBarEnabled = false
-                overScrollMode = View.OVER_SCROLL_NEVER
-                addView(body())
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        })
+            addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(pager, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, underKeyboard = pager)
         showRingtone()
     }
 
@@ -81,13 +88,14 @@ class AlarmEditActivity : AutosaveActivity() {
         showRingtone()
     }
 
-    private fun header() = InkHeader.of(this, getString(if (isNew) R.string.new_alarm else R.string.alarm), ::leave)
+    private fun header() = InkHeader.of(this, getString(if (isNew) R.string.new_alarm else R.string.alarm), null)
 
     private fun body() = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
         val padding = dp(PADDING_DP)
         setPadding(padding, 0, padding, padding)
         time = TimeInput(this@AlarmEditActivity, LocalTime.of(original.hour, original.minute), labels.is24Hour, timeState)
+        if (isNew && !isRequested) time.showKeyboard()
         addView(time, wide())
         addSection(getString(R.string.repeat))
         addView(dayButtons(), wide().apply { topMargin = dp(GAP_DP) })
@@ -117,12 +125,16 @@ class AlarmEditActivity : AutosaveActivity() {
         }, wide().apply { topMargin = dp(SECTION_GAP_DP) })
     }
 
+    /** The days share their borders as one block, so the week reads as a single row of choices. */
     private fun dayButtons(): View {
-        val row = InkButtonRow(this, dp(DAY_GAP_DP), InkStyle.SECONDARY_SCALE)
-        labels.week.forEach { day ->
+        val sharedBorder = (InkStyle.LINE_DP * resources.displayMetrics.density).roundToInt().coerceAtLeast(1)
+        val row = InkButtonRow(this, -sharedBorder, InkStyle.SECONDARY_SCALE)
+        labels.week.forEachIndexed { index, day ->
             row.addButton(InkButton(this).apply {
                 text = labels.day(day)
                 setPadding(0, paddingTop, 0, paddingBottom)
+                isJoinedStart = index > 0
+                isJoinedEnd = index < labels.week.lastIndex
                 isSelected = day in days
                 setOnClickListener {
                     days = if (day in days) days - day else days + day
@@ -214,7 +226,6 @@ class AlarmEditActivity : AutosaveActivity() {
         private const val DEFAULT_HOUR = 7
         private const val PADDING_DP = 16f
         private const val GAP_DP = 8f
-        private const val DAY_GAP_DP = 4f
         private const val SECTION_GAP_DP = 24f
 
         fun edit(context: Context, alarmId: Int): Intent = Intent(context, AlarmEditActivity::class.java).putExtra(EXTRA_ALARM_ID, alarmId)

@@ -8,6 +8,7 @@
     <string name="page_next">Następna strona</string>
     <string name="selected">Wybrano</string>
     <string name="settings_display">Wyświetlanie</string>
+    <string name="settings_general">Ogólne</string>
     <string name="settings_text_size">Rozmiar tekstu</string>
     <string name="settings_weight">Grubość czcionki</string>
     <string name="weight_regular">Normalna</string>
@@ -21,6 +22,12 @@
     <string name="colors_black_on_white">Czarne na białym</string>
     <string name="colors_white_on_black">Białe na czarnym</string>
     <string name="settings_tab_labels">Podpisy kart</string>
+    <string name="tab_prev">Poprzednia karta</string>
+    <string name="tab_next">Następna karta</string>
+    <string name="editor_save">Zapisz</string>
+    <string name="editor_cancel">Anuluj</string>
+    <string name="settings_tab_chosen_name">Nazwa wybranej karty</string>
+    <string name="settings_page_number_icon">Ikona ustawień pod numerem strony</string>
     <string name="on">Wł.</string>
     <string name="off">Wył.</string>
     <string name="settings_haptics">Wibracje</string>
@@ -43,4 +50,11 @@
     <string name="erase">Usuń</string>
     <string name="prev_month">Poprzedni miesiąc</string>
     <string name="next_month">Następny miesiąc</string>
+    <string name="picking_count">Wybrano: %1$d</string>
+    <string name="picking_delete_question">Usunąć %1$d?</string>
+    <string name="picking_select_all">Zaznacz wszystkie</string>
+    <string name="picking_select_none">Odznacz</string>
+    <string name="picking_delete">Usuń</string>
+    <string name="picking_cancel">Anuluj</string>
+    <string name="picking_delete_failed">Nie usunięto: %1$d</string>
 </resources>

@@ -43,9 +43,18 @@ class MonthGridTest {
         assertEquals("Ноябрь 2026", MonthGrid.title(november, Locale.forLanguageTag("ru")))
     }
 
+    @Test fun weekendsAndTheirNamesAreBold() {
+        val grid = MonthGrid(context).apply { show(november, today, null) }
+        val names = grid.find<InkTextView>().filter { it !is DayCell }
+        assertEquals(listOf(false, false, false, false, false, true, true), names.map { it.isBold })
+        assertEquals(listOf(false, false, false, false, false, true, true), grid.days.take(MonthGrid.DAYS_IN_WEEK).map { it.isBold })
+        assertTrue(MonthGrid.isWeekend(DayOfWeek.SUNDAY, Locale.forLanguageTag("en-US")))
+        assertTrue(!MonthGrid.isWeekend(DayOfWeek.FRIDAY, Locale.forLanguageTag("ru")))
+    }
+
     @Test fun todayIsFilledTheSelectedDayRingedAndMarkedDaysDotted() {
         val grid = MonthGrid(context).apply {
-            show(november, today, LocalDate.of(2026, 11, 26), setOf(LocalDate.of(2026, 11, 26)))
+            show(november, today, LocalDate.of(2026, 11, 26), mapOf(LocalDate.of(2026, 11, 26) to 1))
             setBackgroundColor(Color.WHITE)
         }
         val picture = render(grid, height = 1200)
@@ -59,6 +68,18 @@ class MonthGridTest {
         assertTrue(Color.BLACK !in aboveTheNumber(picture, plain))
         assertEquals(1, dots(picture, selected))
         assertEquals(0, dots(picture, plain))
+    }
+
+    @Test fun aDayGetsADotForEachThingOnItUpToThree() {
+        val counts = (1..5).associate { LocalDate.of(2026, 11, it) to it }
+        val grid = MonthGrid(context).apply {
+            show(november, today, null, counts)
+            setBackgroundColor(Color.WHITE)
+        }
+        val picture = render(grid, height = 1200)
+        assertPureBlackAndWhite(picture)
+        assertEquals(listOf(1, 2, 3, 3, 3), (1..5).map { dots(picture, cell(grid, "2026-11-0$it")) })
+        assertEquals(0, dots(picture, cell(grid, "2026-11-06")))
     }
 
     @Test fun aTapReportsItsDate() {
@@ -93,9 +114,10 @@ class MonthGridTest {
 
     private fun dots(picture: Bitmap, cell: DayCell): Int {
         val (x, y) = origin(cell)
-        val column = x + cell.width / 2
         val belowTheCircle = y + cell.height / 2 + (cell.textSize * 0.95f).toInt()
-        val rows = (belowTheCircle until y + cell.height).map { picture.getPixel(column, it) == Color.BLACK }
-        return rows.zipWithNext().count { (above, below) -> !above && below }
+        return (belowTheCircle until y + cell.height).maxOf { row ->
+            val dark = (x until x + cell.width).map { picture.getPixel(it, row) == Color.BLACK }
+            (listOf(false) + dark).zipWithNext().count { (before, here) -> !before && here }
+        }
     }
 }

@@ -67,6 +67,7 @@
 
     <string name="notifications">Notifications</string>
     <string name="clear_all">Tout effacer</string>
+    <string name="clear_all_question">Tout effacer ?</string>
     <string name="dismiss">Fermer</string>
     <string name="notifications_empty">Aucune notification</string>
     <string name="notification_access_needed">Pour afficher les notifications ici, Ink Launcher doit y avoir accès.</string>
@@ -122,4 +123,7 @@
     <string name="icon_pack_invert_hint">Pour les packs d\'icônes blanches, invisibles sur un écran blanc.</string>
     <string name="about_license">Ink Launcher est un logiciel libre sous licence GNU General Public License v3.</string>
     <string name="about_privacy">Ink Launcher n\'a pas accès à Internet : il ne demande pas l\'autorisation INTERNET.</string>
+    <string name="settings_tab_home">Accueil</string>
+    <string name="total">Total</string>
+    <string name="duration_hours">%1$d h</string>
 </resources>

@@ -61,7 +61,6 @@
     <string name="start_last">Ultima aperta</string>
     <string name="me">Io</string>
     <string name="compose">Nuovo messaggio</string>
-    <string name="compose_title">Nuovo messaggio</string>
     <string name="compose_to">A</string>
     <string name="compose_to_number">Scrivi a %1$s</string>
     <string name="message_field">Messaggio</string>
@@ -119,4 +118,5 @@
     <string name="about_license">Ink Messages è software libero con licenza GNU General Public License v3.</string>
     <string name="about_privacy">Ink Messages non accede a Internet: non richiede l\'autorizzazione INTERNET.</string>
     <string name="about_mmslib">Parser MMS di AOSP Messaging — Apache License 2.0</string>
+    <string name="settings_tab_messages">Messaggi</string>
 </resources>

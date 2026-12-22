@@ -79,6 +79,7 @@
     <string name="pomodoro_begin_break">Начать перерыв</string>
     <string name="pomodoro_skip_break">Пропустить</string>
     <string name="pomodoro_today">Сегодня %1$d из %2$d</string>
+    <string name="pomodoro_until_long_break">до длинного перерыва %1$d</string>
     <string name="pomodoro_work_done">Работа окончена</string>
     <string name="pomodoro_break_done">Перерыв окончен</string>
     <string name="pomodoro_start_work">Начать работу на %1$d мин?</string>
@@ -109,4 +110,5 @@
     <string name="settings_haptic_keys">Цифровая клавиатура</string>
     <string name="about_license">Ink Clock — свободная программа под лицензией GNU General Public License v3.</string>
     <string name="about_privacy">Ink Clock не выходит в интернет: у него нет разрешения INTERNET.</string>
+    <string name="settings_tab_clock">Часы</string>
 </resources>

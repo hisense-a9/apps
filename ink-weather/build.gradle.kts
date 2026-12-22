@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.andreygladkov.inkweather"
         minSdk = 30
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 9
+        versionName = "0.1.8"
     }
 
     buildTypes {

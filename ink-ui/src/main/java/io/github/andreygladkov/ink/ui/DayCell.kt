@@ -18,7 +18,8 @@ class DayCell(context: Context) : InkTextView(context) {
             invalidate()
         }
 
-    var isMarked: Boolean = false
+    /** How many things fall on this day, drawn as up to [MAX_DOTS] dots under it. */
+    var marks: Int = 0
         set(value) {
             field = value
             invalidate()
@@ -42,10 +43,17 @@ class DayCell(context: Context) : InkTextView(context) {
     private val dotRadius get() = DOT_RADIUS_DP * density
     private val dotGap get() = DOT_GAP_DP * density
 
+    private val dotsRoom get() = dotGap + 2 * dotRadius
+    private val fullHeight get() = ceil(2 * (radius + dotsRoom)).toInt()
+
+    private val tightRadius get() = textSize * TIGHT_CIRCLE_TO_TEXT_SIZE
+
+    /** The height that still holds the day's number in its circle and the event dots, drawn closer under it. */
+    val shortestHeight get() = ceil(2 * (tightRadius + 2 * dotRadius + dotGap / 2)).toInt()
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        val needed = ceil(2 * (radius + dotGap + 2 * dotRadius)).toInt()
-        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY && measuredHeight < needed) setMeasuredDimension(measuredWidth, needed)
+        if (MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY && measuredHeight < fullHeight) setMeasuredDimension(measuredWidth, fullHeight)
     }
 
     override fun setPressed(pressed: Boolean) {
@@ -62,7 +70,7 @@ class DayCell(context: Context) : InkTextView(context) {
     override fun onDraw(canvas: Canvas) {
         val centerX = width / 2f
         val centerY = height / 2f
-        val circle = minOf(radius, centerX)
+        val circle = minOf(radius, centerX, maxOf(tightRadius, centerY - dotsRoom))
         fill.color = style.foreground
         if (isFilled) {
             canvas.drawCircle(centerX, centerY, circle, fill)
@@ -72,13 +80,22 @@ class DayCell(context: Context) : InkTextView(context) {
             canvas.drawCircle(centerX, centerY, circle - ringPx / 2f, fill)
             fill.style = Paint.Style.FILL
         }
-        if (isMarked) canvas.drawCircle(centerX, centerY + circle + dotGap + dotRadius, dotRadius, fill)
+        drawDots(canvas, centerX, minOf(centerY + circle + dotGap + dotRadius, height - dotRadius))
         super.onDraw(canvas)
     }
 
-    private companion object {
-        const val CIRCLE_TO_TEXT_SIZE = 0.9f
-        const val DOT_RADIUS_DP = 2.5f
-        const val DOT_GAP_DP = 3f
+    private fun drawDots(canvas: Canvas, centerX: Float, y: Float) {
+        val dots = marks.coerceIn(0, MAX_DOTS)
+        val step = 2 * dotRadius + dotGap
+        val first = centerX - step * (dots - 1) / 2
+        repeat(dots) { canvas.drawCircle(first + it * step, y, dotRadius, fill) }
+    }
+
+    companion object {
+        const val MAX_DOTS = 3
+        private const val CIRCLE_TO_TEXT_SIZE = 0.9f
+        private const val TIGHT_CIRCLE_TO_TEXT_SIZE = 0.7f
+        private const val DOT_RADIUS_DP = 2.5f
+        private const val DOT_GAP_DP = 3f
     }
 }

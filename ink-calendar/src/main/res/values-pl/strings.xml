@@ -13,6 +13,7 @@
     <string name="prev_year">Poprzedni rok</string>
     <string name="next_year">Następny rok</string>
     <string name="choose_year">Wybierz inny miesiąc</string>
+    <string name="back_to_month">Wróć do miesiąca</string>
 
     <string name="event">Wydarzenie</string>
     <string name="event_gone">Tego wydarzenia nie ma już w kalendarzu</string>
@@ -49,7 +50,15 @@
     <string name="event_start">Początek</string>
     <string name="event_end">Koniec</string>
     <string name="event_reminder">Przypomnienie</string>
-    <string name="reminder_none">Brak</string>
+    <string name="start_date">Data rozpoczęcia</string>
+    <string name="start_time">Godzina rozpoczęcia</string>
+    <string name="end_date">Data zakończenia</string>
+    <string name="end_time">Godzina zakończenia</string>
+    <string name="choose_calendar">Wybierz kalendarz</string>
+    <string name="set_reminder">Ustaw przypomnienie</string>
+    <string name="change_reminder">Zmień przypomnienie</string>
+    <string name="remove_reminder">Usuń przypomnienie</string>
+    <string name="no_reminder">Bez przypomnienia</string>
     <string name="reminder_short_start">Na początku</string>
     <string name="reminder_short_minutes">10 min</string>
     <string name="reminder_short_hour">1 godz.</string>
@@ -77,4 +86,22 @@
 
     <string name="about_license">Ink Calendar to wolne oprogramowanie na licencji GNU General Public License v3.</string>
     <string name="about_privacy">Ink Calendar niczego nigdzie nie wysyła: odczytuje i zapisuje kalendarze na telefonie, a synchronizują je tylko Twoje konta.</string>
+    <string name="settings_tab_calendar">Kalendarz</string>
+    <string name="set_repeat">Ustaw powtarzanie</string>
+    <string name="change_repeat">Zmień powtarzanie</string>
+    <string name="no_repeat">Nie powtarza się</string>
+    <string name="every_day">Codziennie</string>
+    <string name="every_weekday">W dni robocze</string>
+    <string name="every_week">Co tydzień</string>
+    <string name="every_month">Co miesiąc</string>
+    <string name="every_year">Co rok</string>
+    <string name="repeat_day">Dzień</string>
+    <string name="repeat_weekday">Pn–Pt</string>
+    <string name="repeat_week">Tydzień</string>
+    <string name="repeat_month">Miesiąc</string>
+    <string name="repeat_year">Rok</string>
+    <string name="remove_repeat">Nie powtarzaj</string>
+    <string name="event_repeat">Powtarzanie</string>
+    <string name="only_this_event">Tylko to wydarzenie</string>
+    <string name="whole_series">Całą serię</string>
 </resources>

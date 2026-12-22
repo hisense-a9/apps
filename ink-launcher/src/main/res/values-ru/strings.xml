@@ -67,6 +67,7 @@
 
     <string name="notifications">Уведомления</string>
     <string name="clear_all">Очистить всё</string>
+    <string name="clear_all_question">Очистить всё?</string>
     <string name="dismiss">Закрыть</string>
     <string name="notifications_empty">Уведомлений нет</string>
     <string name="notification_access_needed">Чтобы показывать здесь уведомления, Ink Launcher нужен доступ к ним.</string>
@@ -124,4 +125,7 @@
     <string name="icon_pack_invert_hint">Для наборов белых иконок, которые пропадают на белом экране.</string>
     <string name="about_license">Ink Launcher — свободная программа под лицензией GNU General Public License v3.</string>
     <string name="about_privacy">Ink Launcher не выходит в интернет: у него нет разрешения INTERNET.</string>
+    <string name="settings_tab_home">Главный экран</string>
+    <string name="total">Всего</string>
+    <string name="duration_hours">%1$d ч</string>
 </resources>

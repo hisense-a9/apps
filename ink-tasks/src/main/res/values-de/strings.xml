@@ -5,7 +5,7 @@
 
     <string name="new_task">Neue Aufgabe</string>
     <string name="no_tasks">Keine Aufgaben</string>
-    <string name="done_count">Erledigt (%1$d)</string>
+    <string name="done_tasks">Erledigt</string>
     <string name="check">„%1$s“ als erledigt markieren</string>
     <string name="uncheck">„%1$s“ als offen markieren</string>
     <string name="move_where">Wohin verschieben?</string>
@@ -22,9 +22,11 @@
     <string name="notes_hint">Details</string>
     <string name="due">Fällig</string>
     <string name="no_due">Ohne Datum</string>
-    <string name="in_a_week">In einer Woche</string>
-    <string name="other_date">Anderes Datum…</string>
-    <string name="remove_due">Entfernen</string>
+    <string name="set_due">Fälligkeit festlegen</string>
+    <string name="change_due">Fälligkeit ändern</string>
+    <string name="remove_due">Fälligkeit entfernen</string>
+    <string name="set_repeat">Wiederholung festlegen</string>
+    <string name="change_repeat">Wiederholung ändern</string>
     <string name="repeat">Wiederholen</string>
     <string name="no_repeat">Keine Wiederholung</string>
     <string name="every_day">Täglich</string>
@@ -41,8 +43,8 @@
     <string name="reminder">Erinnerung</string>
     <string name="no_reminder">Keine Erinnerung</string>
     <string name="reminder_at">Um %1$s</string>
-    <string name="set_time">Uhrzeit festlegen…</string>
-    <string name="change_time">Uhrzeit ändern…</string>
+    <string name="set_time">Uhrzeit festlegen</string>
+    <string name="change_time">Uhrzeit ändern</string>
     <string name="remove_reminder">Uhrzeit entfernen</string>
     <string name="notifications_off">Benachrichtigungen sind aus, daher erscheint die Erinnerung nicht.</string>
     <string name="channel_reminders">Erinnerungen</string>
@@ -56,17 +58,15 @@
     <string name="delete">Löschen</string>
     <string name="delete_confirm">Löschen?</string>
 
-    <string name="done">Erledigt</string>
     <string name="no_done">Noch nichts erledigt</string>
     <string name="done_on">Erledigt: %1$s</string>
     <string name="delete_done">Erledigte löschen</string>
     <string name="delete_done_confirm">Alle löschen?</string>
 
     <string name="lists">Listen</string>
-    <string name="new_list">Neue Liste</string>
     <string name="prev_list">Vorherige Liste</string>
     <string name="next_list">Nächste Liste</string>
-    <string name="list_position">Liste %1$d von %2$d</string>
+    <string name="new_list">Neue Liste</string>
     <string name="list">Liste</string>
     <string name="edit_list">„%1$s“ bearbeiten</string>
     <string name="list_name_hint">Listenname</string>
@@ -94,4 +94,5 @@
 
     <string name="permission_read_tasks">Aufgaben aus Ink Tasks</string>
     <string name="permission_read_tasks_description">Aufgaben aus Ink Tasks mit Fälligkeitsdatum lesen</string>
+    <string name="settings_tab_tasks">Aufgaben</string>
 </resources>

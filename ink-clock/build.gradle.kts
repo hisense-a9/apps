@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.andreygladkov.inkclock"
         minSdk = 30
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.1.5"
+        versionCode = 14
+        versionName = "0.1.13"
     }
 
     buildTypes {

@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
-import android.view.Gravity
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.LinearLayout
@@ -12,16 +11,16 @@ import android.widget.ScrollView
 import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.ink.ui.AutosaveActivity
 import io.github.andreygladkov.ink.ui.InkButton
-import io.github.andreygladkov.ink.ui.InkButtonRow
-import io.github.andreygladkov.ink.ui.InkChoiceRow
-import io.github.andreygladkov.ink.ui.InkDateActivity
 import io.github.andreygladkov.ink.ui.InkEditText
 import io.github.andreygladkov.ink.ui.InkHeader
+import io.github.andreygladkov.ink.ui.InkScrollPager
 import io.github.andreygladkov.ink.ui.InkSettings
 import io.github.andreygladkov.ink.ui.InkTextView
-import io.github.andreygladkov.ink.ui.InkTimeActivity
 import io.github.andreygladkov.ink.ui.InkWindow
+import io.github.andreygladkov.ink.ui.InlinePickers
 import io.github.andreygladkov.ink.ui.addSection
+import io.github.andreygladkov.ink.ui.iconButton
+import io.github.andreygladkov.ink.ui.valueRow
 import io.github.andreygladkov.inkcalendar.R
 import io.github.andreygladkov.inkcalendar.events.CalendarClock
 import io.github.andreygladkov.inkcalendar.events.CalendarInfo
@@ -29,6 +28,7 @@ import io.github.andreygladkov.inkcalendar.events.EventDraft
 import io.github.andreygladkov.inkcalendar.events.EventFormat
 import io.github.andreygladkov.inkcalendar.events.EventStore
 import io.github.andreygladkov.inkcalendar.events.EventWriter
+import io.github.andreygladkov.inkcalendar.events.Repeat
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -43,14 +43,22 @@ class EditActivity : AutosaveActivity() {
     private lateinit var draft: EventDraft
     private var opened: EventDraft? = null
     private var eventId: Long? = null
+    private val onlyThis get() = intent.getBooleanExtra(EXTRA_ONLY_THIS, false)
     private var shownReminder: Int? = null
     private lateinit var calendars: List<CalendarInfo>
     private lateinit var titleField: InkEditText
-    private lateinit var startDate: InkButton
+    private lateinit var startLabel: InkTextView
     private lateinit var startTime: InkButton
-    private lateinit var endDate: InkButton
+    private lateinit var endLabel: InkTextView
     private lateinit var endTime: InkButton
-    private lateinit var calendarButtons: List<Pair<Long, InkButton>>
+    private lateinit var pickers: InlinePickers
+    private lateinit var repeatLabel: InkTextView
+    private lateinit var repeatButton: InkButton
+    private lateinit var removeRepeatButton: InkButton
+    private lateinit var calendarLabel: InkTextView
+    private lateinit var reminderLabel: InkTextView
+    private lateinit var reminderButton: InkButton
+    private lateinit var removeReminderButton: InkButton
     private lateinit var error: InkTextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,12 +67,22 @@ class EditActivity : AutosaveActivity() {
         eventId = intent.getLongExtra(EXTRA_EVENT, -1).takeIf { it >= 0 }
         calendars = writableCalendars()
         draft = savedInstanceState?.let(::restore) ?: start()?.also { opened = it.copy(title = it.title.trim()) } ?: return finish()
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(body())
+        }
+        val pager = InkScrollPager(this, scroll).apply {
+            addStart(InkHeader.save(this@EditActivity, ::leave))
+            addEnd(InkHeader.cancel(this@EditActivity, ::finish))
+        }
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(InkHeader.of(this@EditActivity, getString(if (eventId == null) R.string.new_event else R.string.event), ::leave))
-            addView(ScrollView(this@EditActivity).apply { addView(body()) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        })
+            addView(InkHeader.of(this@EditActivity, getString(if (eventId == null) R.string.new_event else R.string.event), null))
+            addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+            addView(pager, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, underKeyboard = pager)
         show()
+        pickers.restore(savedInstanceState)
     }
 
     private fun writableCalendars(): List<CalendarInfo> {
@@ -102,34 +120,60 @@ class EditActivity : AutosaveActivity() {
         }
         addView(titleField, wide())
         addView(InkSettings.onOff(this@EditActivity, R.string.all_day, draft.allDay) { allDay ->
+            if (!pickers.take()) pickers.close()
             draft = draft.copy(allDay = allDay)
             show()
         }, wide())
+        pickers = InlinePickers(this@EditActivity, dp(GAP_DP))
         addSection(getString(R.string.event_start))
-        startDate = pickerButton { pickDate(REQUEST_START_DATE, R.string.event_start, draft.start.toLocalDate()) }
-        startTime = pickerButton { pickTime(REQUEST_START_TIME, R.string.event_start, draft.start.toLocalTime()) }
-        addView(row(startDate, startTime), wide().apply { topMargin = dp(GAP_DP) })
+        startLabel = InkTextView(this@EditActivity)
+        val startDate = icon(R.drawable.ic_date, R.string.start_date)
+        startTime = icon(R.drawable.ic_time, R.string.start_time)
+        addView(valueRow(this@EditActivity, startLabel, startDate, startTime), wide())
+        addView(pickers.date(START_DATE, startDate, { draft.start.toLocalDate() }, CalendarClock::today) { chosen(moveStart(draft.start.with(it))) }, wide())
+        addView(pickers.time(START_TIME, startTime, { draft.start.toLocalTime() }) { chosen(moveStart(draft.start.with(it))) }, wide())
         addSection(getString(R.string.event_end))
-        endDate = pickerButton { pickDate(REQUEST_END_DATE, R.string.event_end, draft.end.toLocalDate()) }
-        endTime = pickerButton { pickTime(REQUEST_END_TIME, R.string.event_end, draft.end.toLocalTime()) }
-        addView(row(endDate, endTime), wide().apply { topMargin = dp(GAP_DP) })
-        calendarButtons = calendars.map { calendar ->
-            calendar.id to InkButton(this@EditActivity).apply {
-                text = calendar.name
-                gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                setOnClickListener {
-                    draft = draft.copy(calendarId = calendar.id)
-                    show()
-                }
+        endLabel = InkTextView(this@EditActivity)
+        val endDate = icon(R.drawable.ic_date, R.string.end_date)
+        endTime = icon(R.drawable.ic_time, R.string.end_time)
+        addView(valueRow(this@EditActivity, endLabel, endDate, endTime), wide())
+        addView(pickers.date(END_DATE, endDate, { draft.end.toLocalDate() }, CalendarClock::today) { chosen(draft.copy(end = draft.end.with(it))) }, wide())
+        addView(pickers.time(END_TIME, endTime, { draft.end.toLocalTime() }) { chosen(draft.copy(end = draft.end.with(it))) }, wide())
+        repeatLabel = InkTextView(this@EditActivity)
+        repeatButton = icon(R.drawable.ic_edit, R.string.set_repeat)
+        removeRepeatButton = icon(R.drawable.ic_delete, R.string.remove_repeat).apply {
+            setOnClickListener {
+                if (!pickers.take()) pickers.close()
+                chosen(draft.copy(rule = null))
             }
         }
+        if (!onlyThis) {
+            addSection(getString(R.string.event_repeat))
+            addView(valueRow(this@EditActivity, repeatLabel, repeatButton, removeRepeatButton), wide())
+            val repeats = Repeat.entries.map { it to getString(it.button) }
+            addView(pickers.options(REPEAT, repeatButton, repeats, REPEATS_PER_ROW, { Repeat.of(draft.rule) }) { repeat ->
+                if (repeat != Repeat.of(draft.rule)) chosen(draft.copy(rule = repeat.rule))
+            }, wide())
+        }
+        calendarLabel = InkTextView(this@EditActivity)
         if (calendars.size > 1 && eventId == null) {
             addSection(getString(R.string.event_calendar))
-            calendarButtons.forEach { (_, button) -> addView(button, wide().apply { topMargin = dp(GAP_DP) }) }
+            val calendarButton = icon(R.drawable.ic_edit, R.string.choose_calendar)
+            addView(valueRow(this@EditActivity, calendarLabel, calendarButton), wide())
+            addView(pickers.list(CALENDAR, calendarButton, calendars.map { it.id to it.name }, { draft.calendarId }) { chosen(draft.copy(calendarId = it)) }, wide())
         }
-        addView(InkChoiceRow(this@EditActivity, getString(R.string.event_reminder), EventDraft.REMINDERS.map { it to reminderLabel(it) }, draft.reminder) { reminder ->
-            draft = draft.copy(reminder = reminder)
-        }, wide())
+        addSection(getString(R.string.event_reminder))
+        reminderLabel = InkTextView(this@EditActivity)
+        reminderButton = icon(R.drawable.ic_edit, R.string.set_reminder)
+        removeReminderButton = icon(R.drawable.ic_delete, R.string.remove_reminder).apply {
+            setOnClickListener {
+                if (!pickers.take()) pickers.close()
+                chosen(draft.copy(reminder = null))
+            }
+        }
+        addView(valueRow(this@EditActivity, reminderLabel, reminderButton, removeReminderButton), wide())
+        val reminders = EventDraft.REMINDERS.filterNotNull().map { it to reminderOption(it) }
+        addView(pickers.options(REMINDER, reminderButton, reminders, reminders.size, { draft.reminder }) { chosen(draft.copy(reminder = it)) }, wide())
         error = InkTextView(this@EditActivity).apply {
             textScale = InkStyle.SECONDARY_SCALE
             visibility = View.GONE
@@ -138,76 +182,68 @@ class EditActivity : AutosaveActivity() {
         addView(error, wide())
     }
 
-    private fun reminderLabel(minutes: Int?) = getString(when (minutes) {
-        null -> R.string.reminder_none
+    private fun icon(drawable: Int, description: Int) = iconButton(this, drawable, getString(description))
+
+    private fun reminderOption(minutes: Int) = getString(when (minutes) {
         0 -> R.string.reminder_short_start
         10 -> R.string.reminder_short_minutes
         60 -> R.string.reminder_short_hour
         else -> R.string.reminder_short_day
     })
 
-    private fun pickerButton(onClick: () -> Unit) = InkButton(this).apply { setOnClickListener { onClick() } }
-
-    private fun row(vararg buttons: InkButton) = InkButtonRow(this, dp(GAP_DP), 1f).apply { buttons.forEach(::addButton) }
-
     private fun show() {
-        startDate.text = format.compactDay(draft.start.toLocalDate())
-        endDate.text = format.compactDay(draft.end.toLocalDate())
-        startTime.text = format.time(draft.start.toLocalTime())
-        endTime.text = format.time(draft.end.toLocalTime())
+        startLabel.text = moment(draft.start)
+        endLabel.text = moment(draft.end)
         val times = if (draft.allDay) View.GONE else View.VISIBLE
         startTime.visibility = times
         endTime.visibility = times
-        calendarButtons.forEach { (id, button) -> button.isSelected = id == draft.calendarId }
+        val rule = draft.rule
+        repeatLabel.text = getString(if (rule == null) R.string.no_repeat else Repeat.of(rule)?.label ?: R.string.event_repeats)
+        repeatButton.contentDescription = getString(if (rule == null) R.string.set_repeat else R.string.change_repeat)
+        removeRepeatButton.visibility = if (rule != null) View.VISIBLE else View.GONE
+        calendarLabel.text = calendars.find { it.id == draft.calendarId }?.name
+        val reminder = draft.reminder
+        reminderLabel.text = reminder?.let(format::reminder) ?: getString(R.string.no_reminder)
+        reminderButton.contentDescription = getString(if (reminder == null) R.string.set_reminder else R.string.change_reminder)
+        removeReminderButton.visibility = if (reminder != null) View.VISIBLE else View.GONE
         error.visibility = View.GONE
     }
 
-    @Suppress("DEPRECATION")
-    private fun pickDate(request: Int, title: Int, date: LocalDate) =
-        startActivityForResult(InkDateActivity.intent(this, getString(title), date, CalendarClock.today()), request)
+    private fun moment(time: LocalDateTime): String {
+        val day = format.compactDay(time.toLocalDate())
+        return if (draft.allDay) day else "$day, ${format.time(time.toLocalTime())}"
+    }
 
-    @Suppress("DEPRECATION")
-    private fun pickTime(request: Int, title: Int, time: LocalTime) =
-        startActivityForResult(InkTimeActivity.intent(this, getString(title), time), request)
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
-        when (requestCode) {
-            REQUEST_START_DATE -> InkDateActivity.chosen(data)?.let { moveStart(draft.start.with(it)) }
-            REQUEST_START_TIME -> InkTimeActivity.chosen(data)?.let { moveStart(draft.start.with(it)) }
-            REQUEST_END_DATE -> InkDateActivity.chosen(data)?.let { draft = draft.copy(end = draft.end.with(it)) }
-            REQUEST_END_TIME -> InkTimeActivity.chosen(data)?.let { draft = draft.copy(end = draft.end.with(it)) }
-            else -> return
-        }
+    private fun chosen(changed: EventDraft) {
+        draft = changed
         show()
     }
 
     /** Moving the start keeps the event as long as it was, as the end most likely moves with it. */
-    private fun moveStart(start: LocalDateTime) {
+    private fun moveStart(start: LocalDateTime): EventDraft {
         val length = Duration.between(draft.start, draft.end).coerceAtLeast(Duration.ZERO)
-        draft = draft.copy(start = start, end = start.plus(length))
+        return draft.copy(start = start, end = start.plus(length))
     }
 
     override fun save(): Boolean {
+        if (!pickers.take()) return false
         val saving = edited()
         if (saving == opened) return true
         if (saving.endsBeforeItStarts) return complain(R.string.end_before_start)
         val writer = EventWriter.of(this)
+        val reminderChanged = saving.reminder != shownReminder
         val id = eventId
-        if (id == null) {
-            writer.insert(saving) ?: return complain(R.string.not_saved)
-            EventWriter.setDefaultCalendar(this, saving.calendarId)
-        } else {
-            writer.update(id, saving, reminderChanged = saving.reminder != shownReminder)
+        val savedId = when {
+            id == null -> writer.insert(saving)?.also { EventWriter.setDefaultCalendar(this, saving.calendarId) } ?: return complain(R.string.not_saved)
+            onlyThis -> writer.updateOccurrence(id, intent.getLongExtra(EXTRA_BEGIN, 0), saving, reminderChanged) ?: return complain(R.string.not_saved)
+            else -> id.also { writer.update(it, saving, opened ?: saving, reminderChanged) }
         }
         val begin = if (saving.allDay) saving.start.toLocalDate().atStartOfDay(ZoneOffset.UTC) else saving.start.atZone(zone)
-        setResult(RESULT_OK, Intent().putExtra(EXTRA_BEGIN, begin.toInstant().toEpochMilli()))
+        setResult(RESULT_OK, Intent().putExtra(EXTRA_EVENT, savedId).putExtra(EXTRA_BEGIN, begin.toInstant().toEpochMilli()))
         return true
     }
 
-    override fun shown() = edited()
+    override fun shown() = listOf(edited(), pickers.shown)
 
     private fun edited() = draft.copy(title = titleField.text.toString().trim())
 
@@ -222,6 +258,7 @@ class EditActivity : AutosaveActivity() {
         outState.putBundle(STATE_DRAFT, bundle(draft.copy(title = titleField.text.toString())))
         opened?.let { outState.putBundle(STATE_OPENED, bundle(it)) }
         shownReminder?.let { outState.putInt(STATE_SHOWN_REMINDER, it) }
+        pickers.save(outState)
     }
 
     private fun restore(state: Bundle): EventDraft? {
@@ -237,6 +274,7 @@ class EditActivity : AutosaveActivity() {
         putString(STATE_END, draft.end.toString())
         putLong(STATE_CALENDAR, draft.calendarId)
         draft.reminder?.let { putInt(STATE_REMINDER, it) }
+        putString(STATE_RULE, draft.rule)
     }
 
     private fun draft(state: Bundle) = EventDraft(
@@ -246,6 +284,7 @@ class EditActivity : AutosaveActivity() {
         end = LocalDateTime.parse(state.getString(STATE_END)),
         calendarId = state.getLong(STATE_CALENDAR),
         reminder = state.takeIf { it.containsKey(STATE_REMINDER) }?.getInt(STATE_REMINDER),
+        rule = state.getString(STATE_RULE),
     )
 
     private fun wide() = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
@@ -256,27 +295,37 @@ class EditActivity : AutosaveActivity() {
         private const val EXTRA_EVENT = "event"
         private const val EXTRA_BEGIN = "begin"
         private const val EXTRA_DATE = "date"
-        private const val REQUEST_START_DATE = 1
-        private const val REQUEST_START_TIME = 2
-        private const val REQUEST_END_DATE = 3
-        private const val REQUEST_END_TIME = 4
+        private const val EXTRA_ONLY_THIS = "only_this"
+        private const val START_DATE = "start_date"
+        private const val START_TIME = "start_time"
+        private const val END_DATE = "end_date"
+        private const val END_TIME = "end_time"
+        private const val CALENDAR = "calendar"
+        private const val REMINDER = "reminder"
+        private const val REPEAT = "repeat"
         private const val STATE_TITLE = "title"
         private const val STATE_ALL_DAY = "all_day"
         private const val STATE_START = "start"
         private const val STATE_END = "end"
         private const val STATE_CALENDAR = "calendar"
         private const val STATE_REMINDER = "reminder"
+        private const val STATE_RULE = "rule"
         private const val STATE_SHOWN_REMINDER = "shown_reminder"
         private const val STATE_DRAFT = "draft"
         private const val STATE_OPENED = "opened"
         private const val PADDING_DP = 16f
         private const val GAP_DP = 8f
+        private const val REPEATS_PER_ROW = 3
 
         fun create(context: Context, date: LocalDate): Intent = Intent(context, EditActivity::class.java).putExtra(EXTRA_DATE, date.toEpochDay())
 
-        fun edit(context: Context, eventId: Long, begin: Long): Intent =
-            Intent(context, EditActivity::class.java).putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_BEGIN, begin)
+        /** With [onlyThis] the occurrence at [begin] is changed apart from the rest of its series. */
+        fun edit(context: Context, eventId: Long, begin: Long, onlyThis: Boolean = false): Intent =
+            Intent(context, EditActivity::class.java).putExtra(EXTRA_EVENT, eventId).putExtra(EXTRA_BEGIN, begin).putExtra(EXTRA_ONLY_THIS, onlyThis)
 
         fun savedBegin(data: Intent?): Long? = data?.takeIf { it.hasExtra(EXTRA_BEGIN) }?.getLongExtra(EXTRA_BEGIN, 0)
+
+        /** An occurrence changed on its own becomes an event of its own. */
+        fun savedEvent(data: Intent?): Long? = data?.takeIf { it.hasExtra(EXTRA_EVENT) }?.getLongExtra(EXTRA_EVENT, 0)
     }
 }

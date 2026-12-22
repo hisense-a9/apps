@@ -3,6 +3,7 @@ package io.github.andreygladkov.inkmusic.search
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +43,7 @@ class SearchActivity : Activity() {
     private var tree: DocumentTree? = null
     private var library: Library? = null
     private val update = Runnable { showResults() }
+    private val onLibrary: (Uri, Library) -> Unit = { uri, found -> if (uri == tree?.uri && found !== library) load(found) }
     private val onTags: () -> Unit = {
         showReading()
         main.removeCallbacks(update)
@@ -65,6 +67,7 @@ class SearchActivity : Activity() {
             })
         }
         results = EntryList(this, R.string.search_nothing)
+        val pageRow = results.list.detachFooter()
         reading = InkTextView(this).apply {
             textScale = InkStyle.SECONDARY_SCALE
             setPadding(dp(PADDING_DP), dp(GAP_DP), dp(PADDING_DP), dp(GAP_DP))
@@ -74,10 +77,11 @@ class SearchActivity : Activity() {
             addView(InkHeader.of(this@SearchActivity, FrameLayout(this@SearchActivity).apply {
                 setPadding(0, 0, dp(PADDING_DP), 0)
                 addView(field)
-            }, InkHeader.back(this@SearchActivity, ::finish)))
+            }, null))
             addView(reading)
             addView(results.view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        })
+            addView(pageRow, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }, underKeyboard = pageRow)
         field.requestFocus()
     }
 
@@ -85,15 +89,16 @@ class SearchActivity : Activity() {
         super.onStart()
         link.start()
         TagIndex.music.observe(onTags)
+        Libraries.music.observe(onLibrary)
         showReading()
         val tree = MusicFolder(this).tree ?: return finish()
         this.tree = tree
-        Libraries.music.cached(tree)?.let(::load)
-        Libraries.music.refresh(tree) { found -> if (!isDestroyed && found != null) load(found) }
+        Libraries.music.cached(tree)?.let(::load) ?: Libraries.music.refresh(tree) { found -> if (!isDestroyed && found != null) load(found) }
     }
 
     override fun onStop() {
         TagIndex.music.forget(onTags)
+        Libraries.music.forget(onLibrary)
         link.stop()
         main.removeCallbacks(update)
         super.onStop()

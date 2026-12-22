@@ -7,7 +7,7 @@
 
     <string name="new_task">New task</string>
     <string name="no_tasks">No tasks</string>
-    <string name="done_count">Done (%1$d)</string>
+    <string name="done_tasks">Done</string>
     <string name="check">Mark “%1$s” done</string>
     <string name="uncheck">Mark “%1$s” not done</string>
     <string name="move_where">Move where?</string>
@@ -24,9 +24,11 @@
     <string name="notes_hint">Details</string>
     <string name="due">Due date</string>
     <string name="no_due">No due date</string>
-    <string name="in_a_week">In a week</string>
-    <string name="other_date">Other date…</string>
-    <string name="remove_due">Remove</string>
+    <string name="set_due">Set a due date</string>
+    <string name="change_due">Change the due date</string>
+    <string name="remove_due">Remove the due date</string>
+    <string name="set_repeat">Set a repeat</string>
+    <string name="change_repeat">Change the repeat</string>
     <string name="repeat">Repeat</string>
     <string name="no_repeat">Does not repeat</string>
     <string name="every_day">Every day</string>
@@ -43,8 +45,8 @@
     <string name="reminder">Reminder</string>
     <string name="no_reminder">No reminder</string>
     <string name="reminder_at">At %1$s</string>
-    <string name="set_time">Set a time…</string>
-    <string name="change_time">Change the time…</string>
+    <string name="set_time">Set a time</string>
+    <string name="change_time">Change the time</string>
     <string name="remove_reminder">Remove the time</string>
     <string name="notifications_off">Notifications are off, so the reminder will not show.</string>
     <string name="channel_reminders">Reminders</string>
@@ -58,17 +60,15 @@
     <string name="delete">Delete</string>
     <string name="delete_confirm">Delete?</string>
 
-    <string name="done">Done</string>
     <string name="no_done">Nothing done yet</string>
     <string name="done_on">Done %1$s</string>
     <string name="delete_done">Delete done tasks</string>
     <string name="delete_done_confirm">Delete them all?</string>
 
     <string name="lists">Lists</string>
-    <string name="new_list">New list</string>
     <string name="prev_list">Previous list</string>
     <string name="next_list">Next list</string>
-    <string name="list_position">List %1$d of %2$d</string>
+    <string name="new_list">New list</string>
     <string name="list">List</string>
     <string name="edit_list">Edit “%1$s”</string>
     <string name="list_name_hint">List name</string>
@@ -96,4 +96,5 @@
 
     <string name="permission_read_tasks">Ink Tasks tasks</string>
     <string name="permission_read_tasks_description">read your Ink Tasks tasks that have a due date</string>
+    <string name="settings_tab_tasks">Tasks</string>
 </resources>

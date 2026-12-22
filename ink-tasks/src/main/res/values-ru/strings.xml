@@ -5,7 +5,7 @@
 
     <string name="new_task">Новая задача</string>
     <string name="no_tasks">Задач нет</string>
-    <string name="done_count">Выполнено (%1$d)</string>
+    <string name="done_tasks">Выполненные</string>
     <string name="check">Отметить «%1$s»</string>
     <string name="uncheck">Снять отметку с «%1$s»</string>
     <string name="move_where">Куда переместить?</string>
@@ -22,9 +22,11 @@
     <string name="notes_hint">Подробности</string>
     <string name="due">Срок</string>
     <string name="no_due">Без срока</string>
-    <string name="in_a_week">Через неделю</string>
-    <string name="other_date">Другая дата…</string>
-    <string name="remove_due">Убрать</string>
+    <string name="set_due">Задать срок</string>
+    <string name="change_due">Изменить срок</string>
+    <string name="remove_due">Убрать срок</string>
+    <string name="set_repeat">Задать повтор</string>
+    <string name="change_repeat">Изменить повтор</string>
     <string name="repeat">Повтор</string>
     <string name="no_repeat">Не повторяется</string>
     <string name="every_day">Каждый день</string>
@@ -41,8 +43,8 @@
     <string name="reminder">Напоминание</string>
     <string name="no_reminder">Без напоминания</string>
     <string name="reminder_at">В %1$s</string>
-    <string name="set_time">Задать время…</string>
-    <string name="change_time">Изменить время…</string>
+    <string name="set_time">Задать время</string>
+    <string name="change_time">Изменить время</string>
     <string name="remove_reminder">Убрать время</string>
     <string name="notifications_off">Уведомления выключены, поэтому напоминание не появится.</string>
     <string name="channel_reminders">Напоминания</string>
@@ -56,17 +58,15 @@
     <string name="delete">Удалить</string>
     <string name="delete_confirm">Удалить?</string>
 
-    <string name="done">Выполнено</string>
     <string name="no_done">Выполненных нет</string>
     <string name="done_on">Выполнено %1$s</string>
     <string name="delete_done">Удалить выполненные</string>
     <string name="delete_done_confirm">Удалить все?</string>
 
     <string name="lists">Списки</string>
-    <string name="new_list">Новый список</string>
     <string name="prev_list">Предыдущий список</string>
     <string name="next_list">Следующий список</string>
-    <string name="list_position">Список %1$d из %2$d</string>
+    <string name="new_list">Новый список</string>
     <string name="list">Список</string>
     <string name="edit_list">Изменить «%1$s»</string>
     <string name="list_name_hint">Название списка</string>
@@ -94,4 +94,5 @@
 
     <string name="permission_read_tasks">Задачи Ink Tasks</string>
     <string name="permission_read_tasks_description">читать задачи Ink Tasks со сроком</string>
+    <string name="settings_tab_tasks">Задачи</string>
 </resources>

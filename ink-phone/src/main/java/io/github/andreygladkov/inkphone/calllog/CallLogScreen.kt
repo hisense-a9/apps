@@ -13,19 +13,24 @@ import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.core.view.isInvisible
 import io.github.andreygladkov.ink.eink.InkStyle
+import io.github.andreygladkov.ink.ui.BackToStart
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkPagedList
 import io.github.andreygladkov.ink.ui.InkSegments
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.ink.ui.PermissionGate
+import io.github.andreygladkov.ink.ui.Picking
+import io.github.andreygladkov.ink.ui.PickingBar
+import io.github.andreygladkov.ink.ui.iconButton
 import io.github.andreygladkov.ink.ui.twoLines
 import io.github.andreygladkov.inkphone.R
 import io.github.andreygladkov.inkphone.TabScreen
 import io.github.andreygladkov.inkphone.call.CallLauncher
 import io.github.andreygladkov.inkphone.call.messageAndCallButtons
 import io.github.andreygladkov.inkphone.contacts.ContactCardActivity
-import io.github.andreygladkov.inkphone.settings.settingsButton
+import io.github.andreygladkov.inkphone.settings.opensSettings
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -36,7 +41,8 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
     private val permission = PermissionGate(activity, Manifest.permission.READ_CALL_LOG, REQUEST_CALL_LOG)
     private val main = Handler(Looper.getMainLooper())
     private val density = resources.displayMetrics.density
-    private val list = InkPagedList(activity)
+    private val list = InkPagedList(activity).apply { opensSettings(activity) }
+    override val pageRow = list.detachFooter()
     private val message = InkTextView(activity).apply { gravity = Gravity.CENTER }
     private val action = InkButton(activity).apply { visibility = GONE }
     private val state = LinearLayout(activity).apply {
@@ -52,6 +58,23 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
             topMargin = padding
         })
     }
+    private val picking = Picking<Long>()
+    private val back = BackToStart(activity) { stopPicking() }
+    private val filters = LinearLayout(activity).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(InkSegments(activity, listOf(R.string.filter_all, R.string.filter_missed)) { index ->
+            missedOnly = index == 1
+            show()
+        }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+    }
+    private val pickingBar = PickingBar(activity, ::stopPicking, onPickAll = {
+        picking.pickAll(shown.map(::key))
+        show()
+    }, onClearAll = {
+        picking.clear()
+        show()
+    }, onDelete = ::deletePicked).apply { isInvisible = true }
+    private var shown: List<CallLogGroup> = emptyList()
     private var missedOnly = false
     private var entries: List<CallLogEntry> = emptyList()
     private var isLoaded = false
@@ -65,13 +88,9 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
 
     init {
         orientation = VERTICAL
-        addView(LinearLayout(activity).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(InkSegments(activity, listOf(R.string.filter_all, R.string.filter_missed)) { index ->
-                missedOnly = index == 1
-                show()
-            }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            addView(settingsButton(activity))
+        addView(FrameLayout(activity).apply {
+            addView(filters, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+            addView(pickingBar, FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         })
         addView(View(activity).apply { setBackgroundColor(InkStyle.of(activity).foreground) },
             LayoutParams(LayoutParams.MATCH_PARENT, dp(InkStyle.LINE_DP).coerceAtLeast(1)))
@@ -90,6 +109,7 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
         super.onDetachedFromWindow()
         activity.contentResolver.unregisterContentObserver(observer)
         main.removeCallbacks(reload)
+        back.isAway = false
     }
 
     override fun onResume() = refresh()
@@ -97,6 +117,10 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
     override fun onShown() {
         if (isShown && permission.isGranted) markMissedRead()
     }
+
+    override fun onHidden() = stopPicking()
+
+    override fun onBackPressed() = back.onBackPressed()
 
     override fun onPermissionsResult() = refresh()
 
@@ -138,9 +162,55 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
         }
     }
 
+    private fun key(group: CallLogGroup) = group.latest.id
+
+    private fun startPicking(group: CallLogGroup) {
+        if (activity.checkSelfPermission(Manifest.permission.WRITE_CALL_LOG) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(arrayOf(Manifest.permission.WRITE_CALL_LOG), REQUEST_CALL_LOG)
+            return
+        }
+        picking.start(key(group))
+        show()
+    }
+
+    private fun stopPicking() {
+        if (!picking.isActive) return
+        picking.stop()
+        show()
+    }
+
+    private fun toggle(group: CallLogGroup) {
+        picking.toggle(key(group))
+        show()
+    }
+
+    private fun deletePicked() {
+        val ids = shown.filter { key(it) in picking }.flatMap { group -> group.entries.map { it.id } }
+        val deleted = ids.toSet()
+        entries = entries.filter { it.id !in deleted }
+        picking.stop()
+        show()
+        loader.execute {
+            runCatching { repository.delete(ids) }
+            main.post(reload)
+        }
+    }
+
+    private fun showPicking() {
+        val keys = shown.map(::key)
+        picking.keepOnly(keys)
+        if (keys.isEmpty()) picking.stop()
+        back.isAway = picking.isActive
+        filters.isInvisible = picking.isActive
+        pickingBar.isInvisible = !picking.isActive
+        if (picking.isActive) pickingBar.show(picking.size, picking.allPicked(keys))
+    }
+
     private fun show() {
         val visible = if (missedOnly) entries.filter { it.type == CallType.MISSED } else entries
         val groups = CallLogGrouping.group(visible, ZoneId.systemDefault())
+        shown = groups
+        showPicking()
         val anchor = list.firstPosition.takeIf { it < groups.size } ?: 0
         list.setAdapter(adapter(groups), anchor)
         if (groups.isEmpty()) {
@@ -170,10 +240,22 @@ class CallLogScreen(private val activity: Activity, private val onMissedRead: ()
                 isBordered = false
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
                 setPadding(paddingLeft, dp(InkPagedList.ROW_PADDING_DP), paddingRight, dp(InkPagedList.ROW_PADDING_DP))
-                if (entry.number.isEmpty()) isClickable = false
-                else setOnClickListener { activity.startActivity(ContactCardActivity.intentForNumber(activity, entry.number)) }
+                when {
+                    picking.isActive -> setOnClickListener { toggle(group) }
+                    entry.number.isEmpty() -> isClickable = false
+                    else -> setOnClickListener { activity.startActivity(ContactCardActivity.intentForNumber(activity, entry.number)) }
+                }
+                if (!picking.isActive) setOnLongClickListener {
+                    startPicking(group)
+                    true
+                }
             }, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
-            if (entry.number.isNotEmpty()) {
+            if (picking.isActive) {
+                val picked = key(group) in picking
+                addView(iconButton(activity, if (picked) R.drawable.ic_check_box else R.drawable.ic_check_box_blank, labels.title(entry)).apply {
+                    setOnClickListener { toggle(group) }
+                }, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(GAP_DP) })
+            } else if (entry.number.isNotEmpty()) {
                 addView(messageAndCallButtons(activity, entry.number), LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(GAP_DP) })
             }
         }

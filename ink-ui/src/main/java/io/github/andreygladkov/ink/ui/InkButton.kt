@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.ViewGroup
@@ -19,7 +20,7 @@ open class InkButton @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : InkTextView(context, attrs) {
-    enum class IconPosition { TOP, START }
+    enum class IconPosition { TOP, START, BOTTOM }
 
     var hapticChannel: HapticChannel = HapticChannel.BUTTONS
     var isBordered: Boolean = true
@@ -72,6 +73,9 @@ open class InkButton @JvmOverloads constructor(
             invalidate()
         }
 
+    /** Off to invert the whole button where [placePlate] would invert only a plate around its icon and label. */
+    var isPlated: Boolean = true
+
     var cornerRadiusDp: Float? = null
         set(value) {
             field = value
@@ -92,13 +96,16 @@ open class InkButton @JvmOverloads constructor(
             invalidate()
         }
     private val paddingPx get() = (paddingDp * density).roundToInt()
+    private val plate = RectF()
     private val iconGapPx = (ICON_GAP_DP * density).roundToInt()
     private val iconSizePx get() = (iconSizeDp * density).roundToInt()
     private val radiusPx get() = ((cornerRadiusDp ?: style.cornerRadiusDp) * density).roundToInt().toFloat()
 
     private val hasLabel get() = icon != 0 && !text.isNullOrEmpty()
 
-    private val isInverted get() = isPressed || isSelected
+    protected open val invertsWhilePressed: Boolean get() = true
+
+    private val isInverted get() = (isPressed && invertsWhilePressed) || isSelected
 
     override val textColor: Int get() = if (isInverted) style.background else style.foreground
 
@@ -128,8 +135,11 @@ open class InkButton @JvmOverloads constructor(
         val h = height.toFloat()
         val radius = if (isBordered || isFillRounded) radiusPx else 0f
         fill.color = style.foreground
-        if (isInverted) {
-            drawShape(canvas, 0f, 0f, w, h, radius)
+        if (isInverted && placePlate(w, h)) {
+            val plateRadius = minOf(radiusPx, plate.height() / 2)
+            canvas.drawRoundRect(plate, plateRadius, plateRadius, fill)
+        } else if (isInverted) {
+            drawShape(canvas, 0f, 0f, w, h, radiusPx)
             if (joinedNeighbour(-1)?.isInverted == true) drawJoinLine(canvas, w, h)
         } else if (isBordered) {
             val b = borderPx.toFloat()
@@ -140,6 +150,30 @@ open class InkButton @JvmOverloads constructor(
         if (icon != 0) drawIcon(canvas)
         super.onDraw(canvas)
     }
+
+    /**
+     * A lone icon, or one with a short label beside it, is inverted on a rounded plate around them rather than across
+     * its whole touch area, so selected neighbours stay apart. A row stretched to its parent keeps the full fill.
+     */
+    private fun placePlate(w: Float, h: Float): Boolean {
+        if (!isPlated || isBordered || icon == 0 || isJoinedStart || isJoinedEnd) return false
+        val pad = PLATE_PADDING_DP * density
+        if (!hasLabel) {
+            val side = minOf(iconSizePx + 2 * pad, w, h)
+            plate.set((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2)
+            return true
+        }
+        if (iconPosition != IconPosition.START || layoutParams?.width != ViewGroup.LayoutParams.WRAP_CONTENT) return false
+        val line = layout ?: return false
+        val textRight = textLeft() + line.getLineWidth(0)
+        val side = minOf(maxOf(iconSizePx, line.height) + 2 * pad, h)
+        plate.set((startIconLeft() - pad).coerceAtLeast(0f), (h - side) / 2, (textRight + pad).coerceAtMost(w), (h + side) / 2)
+        return true
+    }
+
+    private fun textLeft() = totalPaddingLeft + (layout?.getLineLeft(0) ?: 0f)
+
+    private fun startIconLeft() = (textLeft().roundToInt() - iconSizePx - iconGapPx).coerceAtLeast(paddingPx).toFloat()
 
     /** Two inverted neighbours would otherwise merge into one filled strip. */
     private fun drawJoinLine(canvas: Canvas, w: Float, h: Float) {
@@ -177,14 +211,20 @@ open class InkButton @JvmOverloads constructor(
     private fun updateIconPadding() {
         if (paddingPx == 0) return
         val iconSpace = iconSizePx + iconGapPx
-        val top = if (hasLabel && iconPosition == IconPosition.TOP) paddingPx + iconSpace else paddingPx
-        val start = when {
-            hasLabel && iconPosition == IconPosition.START -> paddingPx + iconSpace
-            paddingLeft == paddingPx + iconSpace -> paddingPx
-            else -> paddingLeft
-        }
-        if (top != paddingTop || start != paddingLeft) setPadding(start, top, paddingRight, paddingBottom)
+        val top = sideWithIcon(IconPosition.TOP, paddingTop)
+        val bottom = sideWithIcon(IconPosition.BOTTOM, paddingBottom)
+        val start = sideWithIcon(IconPosition.START, paddingLeft)
+        if (top != paddingTop || start != paddingLeft || bottom != paddingBottom) setPadding(start, top, paddingRight, bottom)
         minWidth = if (icon != 0) iconSizePx + 2 * paddingPx else 0
+    }
+
+    private fun sideWithIcon(side: IconPosition, current: Int): Int {
+        val withIcon = paddingPx + iconSizePx + iconGapPx
+        return when {
+            hasLabel && iconPosition == side -> withIcon
+            current == withIcon -> paddingPx
+            else -> current
+        }
     }
 
     private fun drawIcon(canvas: Canvas) {
@@ -193,10 +233,8 @@ open class InkButton @JvmOverloads constructor(
         val (left, top) = when {
             !hasLabel -> (width - size) / 2 to (height - size) / 2
             iconPosition == IconPosition.TOP -> (width - size) / 2 to paddingPx
-            else -> {
-                val textLeft = totalPaddingLeft + (layout?.getLineLeft(0)?.roundToInt() ?: 0)
-                (textLeft - size - iconGapPx).coerceAtLeast(paddingPx) to (height - size) / 2
-            }
+            iconPosition == IconPosition.BOTTOM -> (width - size) / 2 to height - paddingPx - size
+            else -> startIconLeft().roundToInt() to (height - size) / 2
         }
         canvas.drawBitmap(bitmap, left.toFloat(), top.toFloat(), null)
         badge?.let { drawBadge(canvas, it, left + size, top) }
@@ -225,6 +263,7 @@ open class InkButton @JvmOverloads constructor(
         private const val ICON_DP = 32f
         private const val ICON_GAP_DP = 4f
         private const val BADGE_RADIUS_DP = 10f
+        private const val PLATE_PADDING_DP = 8f
         private const val BADGE_TEXT_TO_RADIUS = 1.4f
     }
 }

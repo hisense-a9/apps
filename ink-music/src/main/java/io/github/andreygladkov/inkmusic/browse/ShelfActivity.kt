@@ -3,6 +3,7 @@ package io.github.andreygladkov.inkmusic.browse
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -25,6 +26,7 @@ class ShelfActivity : Activity() {
     private val name by lazy { intent.getStringExtra(EXTRA_NAME).orEmpty() }
     private val link = PlayerLink(this) { bar.show(it) }
     private val onTags: () -> Unit = { if (TagIndex.music.progress == null || kind == KIND_ARTIST || kind == KIND_ALBUM) library?.let(::show) }
+    private val onLibrary: (Uri, Library) -> Unit = { uri, found -> if (uri == tree?.uri && found !== library) show(found) }
     private lateinit var header: View
     private lateinit var shelf: ShelfView
     private lateinit var bar: NowPlayingBar
@@ -33,14 +35,15 @@ class ShelfActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        shelf = ShelfView(this, link, if (kind == KIND_PLAYLIST) R.string.playlist_empty else R.string.folder_empty)
+        shelf = ShelfView(this, link, if (kind == KIND_PLAYLIST) R.string.playlist_empty else R.string.folder_empty, actionsInHeader = true)
         bar = NowPlayingBar(this, link)
-        header = InkHeader.of(this, title(), ::finish)
+        header = InkHeader.of(this, title(), null, *shelf.headerActions.toTypedArray())
         InkWindow.setContent(this, LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(header)
             addView(shelf.view, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(bar.view, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(shelf.pages.detachFooter(), LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         })
     }
 
@@ -48,14 +51,17 @@ class ShelfActivity : Activity() {
         super.onStart()
         link.start()
         TagIndex.music.observe(onTags)
+        Libraries.music.observe(onLibrary)
         val tree = MusicFolder(this).tree ?: return finish()
         this.tree = tree
-        Libraries.music.cached(tree)?.let(::show)
-        Libraries.music.refresh(tree) { found -> if (!isDestroyed) if (found == null) finish() else show(found) }
+        Libraries.music.cached(tree)?.let(::show) ?: Libraries.music.refresh(tree) { found ->
+            if (!isDestroyed) if (found == null) finish() else if (found !== library) show(found)
+        }
     }
 
     override fun onStop() {
         TagIndex.music.forget(onTags)
+        Libraries.music.forget(onLibrary)
         link.stop()
         super.onStop()
     }

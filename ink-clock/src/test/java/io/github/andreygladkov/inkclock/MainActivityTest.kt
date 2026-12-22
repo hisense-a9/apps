@@ -2,12 +2,19 @@ package io.github.andreygladkov.inkclock
 
 import android.app.Application
 import android.content.Intent
+import android.os.Looper
+import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import io.github.andreygladkov.ink.A9_QUALIFIERS
 import io.github.andreygladkov.ink.assertPureBlackAndWhite
 import io.github.andreygladkov.ink.contentRoot
+import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.ink.find
+import io.github.andreygladkov.ink.inkPrefs
+import io.github.andreygladkov.ink.openTab
 import io.github.andreygladkov.ink.render
+import io.github.andreygladkov.ink.selectedTab
+import io.github.andreygladkov.ink.tabLabels
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkTabBar
 import io.github.andreygladkov.ink.ui.InkTextView
@@ -18,6 +25,7 @@ import io.github.andreygladkov.inkclock.alarm.AlarmStore
 import io.github.andreygladkov.inkclock.desk.DeskClockActivity
 import io.github.andreygladkov.inkclock.ring.RingActivity
 import io.github.andreygladkov.inkclock.ring.RingService
+import io.github.andreygladkov.inkclock.settings.SettingsActivity
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +36,7 @@ import java.time.DayOfWeek
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -48,24 +57,30 @@ class MainActivityTest {
         assertPureBlackAndWhite(render(contentRoot(activity)))
     }
 
-    @Test fun aLineSeparatesTheTopBarOnlyWhileNewAlarmIsThere() {
+    @Test fun newAlarmDeskClockAndSettingsSitInThePageRowUnderTheTabs() {
         val activity = open()
         val root = contentRoot(activity)
-        val newAlarm = root.find<InkButton>().single { it.text.toString() == "Новый будильник" }
-        val column = newAlarm.parent.parent as android.view.ViewGroup
-        val line = column.getChildAt(column.indexOfChild(newAlarm.parent as android.view.View) + 1)
-        assertTrue(line.isShown && line.height in 1..10 && line.width == column.width, "${line.width}x${line.height}")
-        root.find<InkTabBar<Tab>>().single().select(Tab.TIMER)
-        assertFalse(line.isShown)
+        render(root)
+        val shown = listOf("Новый будильник", "Настройки", "Настольные часы").map { name ->
+            root.find<InkButton>().single { it.isShown && it.contentDescription == name }
+        }
+        val left = shown.map { IntArray(2).also(it::getLocationInWindow)[0] }
+        assertEquals(left.sorted(), left)
+        val tabs = root.find<InkTabBar<Tab>>().single()
+        assertTrue(shown.all { IntArray(2).also(it::getLocationInWindow)[1] > IntArray(2).also(tabs::getLocationInWindow)[1] })
+        shown[1].performClick()
+        assertEquals(SettingsActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
     }
 
     @Test fun newAlarmShowsOnlyOnTheAlarmsTab() {
         val activity = open()
         val tabs = contentRoot(activity).find<InkTabBar<Tab>>().single()
         tabs.select(Tab.TIMER)
-        assertTrue(contentRoot(activity).find<InkButton>().none { it.isShown && it.text.toString() == "Новый будильник" })
+        assertTrue(contentRoot(activity).find<InkButton>().none { it.isShown && it.contentDescription == "Новый будильник" })
+        assertTrue(contentRoot(activity).find<InkButton>().single { it.isShown && it.contentDescription == "Настольные часы" }.isShown)
         tabs.select(Tab.ALARMS)
-        assertTrue(contentRoot(activity).find<InkButton>().single { it.text.toString() == "Новый будильник" }.isShown)
+        contentRoot(activity).find<InkButton>().single { it.isShown && it.contentDescription == "Новый будильник" }.performClick()
+        assertEquals(AlarmEditActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
         assertPureBlackAndWhite(render(contentRoot(activity)))
     }
 
@@ -92,14 +107,17 @@ class MainActivityTest {
         assertTrue("Будильники не заведены" in texts(open()))
     }
 
-    @Test fun theToggleTurnsAnAlarmOnAndOff() {
+    @Test fun theToggleIconTurnsAnAlarmOnAndOff() {
         store.save(Alarm(1, 7, 0))
         val activity = open()
         toggle(activity).performClick()
         assertFalse(store.get(1)!!.isEnabled)
-        assertEquals("Выкл", toggle(activity).text.toString())
+        assertEquals(R.drawable.ic_alarm_off, toggle(activity).icon)
+        assertEquals("Выкл", toggle(activity).stateDescription)
         toggle(activity).performClick()
         assertTrue(store.get(1)!!.isEnabled)
+        assertEquals(R.drawable.ic_alarm_on, toggle(activity).icon)
+        assertEquals("Вкл", toggle(activity).stateDescription)
     }
 
     @Test fun theBinDeletesAnAlarmOnASecondTap() {
@@ -136,7 +154,7 @@ class MainActivityTest {
 
     @Test fun theClockButtonOpensTheDeskClock() {
         val activity = open()
-        contentRoot(activity).find<InkButton>().single { it.contentDescription == "Настольные часы" }.performClick()
+        contentRoot(activity).find<InkButton>().single { it.isShown && it.contentDescription == "Настольные часы" }.performClick()
         assertEquals(DeskClockActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
     }
 
@@ -147,4 +165,17 @@ class MainActivityTest {
     private fun bin(activity: MainActivity) = contentRoot(activity).find<InkButton>().single { it.contentDescription == "Удалить будильник на 07:00" }
 
     private fun texts(activity: MainActivity) = contentRoot(activity).find<InkTextView>().filter { it.isShown }.map { it.text.toString() }
+
+    @Test fun aLookChangedInAnotherAppRebuildsTheScreenOnReturnOnTheSameTab() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val shown = controller.get()
+        val other = tabLabels(shown).last()
+        openTab(shown, other)
+        controller.pause().stop()
+        context.inkPrefs().edit(commit = true) { putBoolean(InkStyle.PREF_INVERTED, true) }
+        controller.restart().start().resume()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotSame(shown, controller.get())
+        assertEquals(other, selectedTab(controller.get()))
+    }
 }

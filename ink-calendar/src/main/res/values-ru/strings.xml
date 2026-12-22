@@ -13,6 +13,7 @@
     <string name="prev_year">Предыдущий год</string>
     <string name="next_year">Следующий год</string>
     <string name="choose_year">Выбрать другой месяц</string>
+    <string name="back_to_month">Вернуться к месяцу</string>
 
     <string name="event">Событие</string>
     <string name="event_gone">Этого события в календаре больше нет</string>
@@ -49,7 +50,15 @@
     <string name="event_start">Начало</string>
     <string name="event_end">Конец</string>
     <string name="event_reminder">Напоминание</string>
-    <string name="reminder_none">Нет</string>
+    <string name="start_date">Дата начала</string>
+    <string name="start_time">Время начала</string>
+    <string name="end_date">Дата конца</string>
+    <string name="end_time">Время конца</string>
+    <string name="choose_calendar">Выбрать календарь</string>
+    <string name="set_reminder">Задать напоминание</string>
+    <string name="change_reminder">Изменить напоминание</string>
+    <string name="remove_reminder">Убрать напоминание</string>
+    <string name="no_reminder">Без напоминания</string>
     <string name="reminder_short_start">Сразу</string>
     <string name="reminder_short_minutes">10 мин</string>
     <string name="reminder_short_hour">1 час</string>
@@ -77,4 +86,22 @@
 
     <string name="about_license">Ink Calendar — свободная программа под лицензией GNU General Public License v3.</string>
     <string name="about_privacy">Ink Calendar ничего никуда не отправляет: он читает и пишет календари на телефоне, а синхронизируют их только ваши аккаунты.</string>
+    <string name="settings_tab_calendar">Календарь</string>
+    <string name="set_repeat">Задать повтор</string>
+    <string name="change_repeat">Изменить повтор</string>
+    <string name="no_repeat">Не повторяется</string>
+    <string name="every_day">Каждый день</string>
+    <string name="every_weekday">По будням</string>
+    <string name="every_week">Каждую неделю</string>
+    <string name="every_month">Каждый месяц</string>
+    <string name="every_year">Каждый год</string>
+    <string name="repeat_day">День</string>
+    <string name="repeat_weekday">Будни</string>
+    <string name="repeat_week">Неделя</string>
+    <string name="repeat_month">Месяц</string>
+    <string name="repeat_year">Год</string>
+    <string name="remove_repeat">Не повторять</string>
+    <string name="event_repeat">Повтор</string>
+    <string name="only_this_event">Только это событие</string>
+    <string name="whole_series">Все повторы</string>
 </resources>

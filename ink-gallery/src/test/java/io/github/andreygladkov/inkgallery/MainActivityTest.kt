@@ -4,17 +4,27 @@ import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.Intent
+import android.graphics.Color
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
+import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import io.github.andreygladkov.ink.A9_QUALIFIERS
 import io.github.andreygladkov.ink.assertPureBlackAndWhite
 import io.github.andreygladkov.ink.contentRoot
+import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.ink.find
 import io.github.andreygladkov.ink.idleUntil
+import io.github.andreygladkov.ink.inkPrefs
+import io.github.andreygladkov.ink.openTab
 import io.github.andreygladkov.ink.render
+import io.github.andreygladkov.ink.selectedTab
+import io.github.andreygladkov.ink.tabBar
+import io.github.andreygladkov.ink.tabLabels
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkPagedList
+import io.github.andreygladkov.ink.ui.InkTabBar
 import io.github.andreygladkov.ink.ui.InkTextView
 import io.github.andreygladkov.inkgallery.FakeMedia.Row
 import io.github.andreygladkov.inkgallery.grid.AlbumActivity
@@ -32,6 +42,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -59,7 +70,7 @@ class MainActivityTest {
 
     private fun Activity.grid() = contentRoot(this).find<InkPagedList>().first { it.isShown }
 
-    private fun Activity.tab(label: String) = contentRoot(this).find<InkButton>().single { it.text.toString() == label }
+    private fun Activity.tab(label: String) = tabBar(this).find<InkButton>().single { (it.contentDescription ?: it.text).toString() == label }
 
     @Test fun withoutAccessItAsksForIt() {
         val activity = launch()
@@ -80,6 +91,22 @@ class MainActivityTest {
         assertTrue(grid.pageCount > 1)
         grid.showPage(1)
         assertEquals("photo${20 - firstPage.size}.png", activity.cells().first().contentDescription)
+    }
+
+    @Test fun rowsFillThePageDownToItsButtonsAndDottedLinesDivideThePhotos() {
+        shadowOf(context).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        val activity = launch()
+        idleUntil { activity.cells().isNotEmpty() }
+        val cells = activity.cells()
+        val page = cells.first().parent.parent as ViewGroup
+        val lastRow = cells.last().parent as View
+        assertTrue(page.height - lastRow.bottom < page.childCount, "${page.height - lastRow.bottom} px left under ${page.childCount} rows")
+        val picture = render(page, page.width, page.height)
+        val firstRow = page.getChildAt(0)
+        val betweenColumns = (firstRow.top until firstRow.bottom).map { picture.getPixel(cells[1].left - 1, it) }
+        assertTrue(Color.BLACK in betweenColumns && betweenColumns.any { it != Color.BLACK }, "no dotted line between columns")
+        val betweenRows = (0 until page.width).map { picture.getPixel(it, page.getChildAt(1).top - 1) }
+        assertTrue(Color.BLACK in betweenRows && betweenRows.any { it != Color.BLACK }, "no dotted line between rows")
     }
 
     @Test fun thumbnailsAreDrawnFromTheLibrary() {
@@ -188,7 +215,9 @@ class MainActivityTest {
 
     private fun Activity.longPress(view: View) = view.performLongClick()
 
-    private fun Activity.title() = contentRoot(this).find<InkTextView>().first { it.isShown && it.tag == "ink_header_title" }.text.toString()
+    /** The picking bar's count while picking, otherwise the header's title, or with no header the chosen tab. */
+    private fun Activity.title() = contentRoot(this).find<InkTextView>().firstOrNull { it.isShown && it.tag == "ink_header_title" }?.text?.toString()
+        ?: selectedTab(this)
 
     private fun Activity.barButton(name: String) =
         contentRoot(this).find<InkButton>().single { it.isShown && (it.contentDescription == name || it.text.toString() == name) }
@@ -216,6 +245,26 @@ class MainActivityTest {
         assertTrue(activity.cells()[1].isSelected)
         activity.cells()[1].performClick()
         assertEquals("Выбрано: 2", activity.title())
+    }
+
+    @Test fun pickingKeepsTheGridInPlaceWithItsBarOverTheTabsAndPageRow() {
+        shadowOf(context).grantPermissions(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        val activity = launch()
+        idleUntil { activity.cells().isNotEmpty() }
+        val root = contentRoot(activity)
+        render(root)
+        val gridTop = IntArray(2).also(activity.grid()::getLocationInWindow)[1]
+        val gridHeight = activity.grid().height
+        val tabs = root.find<InkTabBar<*>>().single()
+        assertTrue(root.find<InkButton>().single { it.isShown && it.contentDescription == "Настройки" }.let { settings ->
+            IntArray(2).also(settings::getLocationInWindow)[1] > IntArray(2).also(tabs::getLocationInWindow)[1]
+        })
+        activity.longPress(activity.cells()[0])
+        render(root)
+        assertEquals(listOf(gridTop, gridHeight), listOf(IntArray(2).also(activity.grid()::getLocationInWindow)[1], activity.grid().height))
+        assertFalse(tabs.isShown)
+        val cancel = activity.barButton("Отмена")
+        assertTrue(IntArray(2).also(cancel::getLocationInWindow)[1] > gridTop + gridHeight / 2)
     }
 
     @Test fun cancelOrBackEndsPicking() {
@@ -282,5 +331,18 @@ class MainActivityTest {
         FakeMedia.add(context, Row(21, "photo21.png", "shots", "Screenshots", takenAt = 21_000))
         controller.pause().stop().restart().start().resume()
         idleUntil { controller.get().cells().first().contentDescription == "photo21.png" }
+    }
+
+    @Test fun aLookChangedInAnotherAppRebuildsTheScreenOnReturnOnTheSameTab() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val shown = controller.get()
+        val other = tabLabels(shown).last()
+        openTab(shown, other)
+        controller.pause().stop()
+        context.inkPrefs().edit(commit = true) { putBoolean(InkStyle.PREF_INVERTED, true) }
+        controller.restart().start().resume()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotSame(shown, controller.get())
+        assertEquals(other, selectedTab(controller.get()))
     }
 }

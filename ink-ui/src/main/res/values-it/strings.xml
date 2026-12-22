@@ -8,6 +8,7 @@
     <string name="page_next">Pagina successiva</string>
     <string name="selected">Selezionato</string>
     <string name="settings_display">Schermo</string>
+    <string name="settings_general">Generali</string>
     <string name="settings_text_size">Dimensioni testo</string>
     <string name="settings_weight">Spessore carattere</string>
     <string name="weight_regular">Normale</string>
@@ -21,6 +22,12 @@
     <string name="colors_black_on_white">Nero su bianco</string>
     <string name="colors_white_on_black">Bianco su nero</string>
     <string name="settings_tab_labels">Etichette delle schede</string>
+    <string name="tab_prev">Scheda precedente</string>
+    <string name="tab_next">Scheda successiva</string>
+    <string name="editor_save">Salva</string>
+    <string name="editor_cancel">Annulla</string>
+    <string name="settings_tab_chosen_name">Nome della scheda scelta</string>
+    <string name="settings_page_number_icon">Icona delle impostazioni sotto il numero di pagina</string>
     <string name="on">On</string>
     <string name="off">Off</string>
     <string name="settings_haptics">Vibrazione</string>
@@ -43,4 +50,11 @@
     <string name="erase">Cancella</string>
     <string name="prev_month">Mese precedente</string>
     <string name="next_month">Mese successivo</string>
+    <string name="picking_count">Selezionati: %1$d</string>
+    <string name="picking_delete_question">Eliminare %1$d?</string>
+    <string name="picking_select_all">Seleziona tutto</string>
+    <string name="picking_select_none">Deseleziona</string>
+    <string name="picking_delete">Elimina</string>
+    <string name="picking_cancel">Annulla</string>
+    <string name="picking_delete_failed">Non eliminati: %1$d</string>
 </resources>

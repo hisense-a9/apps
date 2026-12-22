@@ -67,6 +67,7 @@
 
     <string name="notifications">Benachrichtigungen</string>
     <string name="clear_all">Alle löschen</string>
+    <string name="clear_all_question">Alle löschen?</string>
     <string name="dismiss">Schließen</string>
     <string name="notifications_empty">Keine Benachrichtigungen</string>
     <string name="notification_access_needed">Um Benachrichtigungen hier anzuzeigen, braucht Ink Launcher Zugriff auf Benachrichtigungen.</string>
@@ -120,4 +121,7 @@
     <string name="icon_pack_invert_hint">Für Pakete mit weißen Symbolen, die auf weißem Bildschirm verschwinden.</string>
     <string name="about_license">Ink Launcher ist freie Software unter der GNU General Public License v3.</string>
     <string name="about_privacy">Ink Launcher hat keinen Internetzugriff: Die App fordert die Berechtigung INTERNET nicht an.</string>
+    <string name="settings_tab_home">Startseite</string>
+    <string name="total">Gesamt</string>
+    <string name="duration_hours">%1$d h</string>
 </resources>

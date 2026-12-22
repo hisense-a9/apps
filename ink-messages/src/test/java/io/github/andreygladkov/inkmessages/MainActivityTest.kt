@@ -2,6 +2,7 @@ package io.github.andreygladkov.inkmessages
 
 import android.Manifest
 import android.app.Application
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -9,10 +10,14 @@ import androidx.core.content.edit
 import io.github.andreygladkov.ink.A9_QUALIFIERS
 import io.github.andreygladkov.ink.assertPureBlackAndWhite
 import io.github.andreygladkov.ink.contentRoot
+import io.github.andreygladkov.ink.eink.InkStyle
 import io.github.andreygladkov.ink.find
 import io.github.andreygladkov.ink.idleUntil
 import io.github.andreygladkov.ink.inkPrefs
+import io.github.andreygladkov.ink.openTab
 import io.github.andreygladkov.ink.render
+import io.github.andreygladkov.ink.selectedTab
+import io.github.andreygladkov.ink.tabLabels
 import io.github.andreygladkov.ink.ui.InkButton
 import io.github.andreygladkov.ink.ui.InkTabBar
 import io.github.andreygladkov.inkmessages.TestData.INBOX
@@ -23,8 +28,8 @@ import io.github.andreygladkov.inkmessages.conversations.ConversationListScreen
 import io.github.andreygladkov.inkmessages.conversations.ConversationRow
 import io.github.andreygladkov.inkmessages.data.FakePhoneLookupProvider
 import io.github.andreygladkov.inkmessages.data.FakeTelephonyProvider
+import io.github.andreygladkov.inkmessages.settings.SettingsActivity
 import io.github.andreygladkov.inkmessages.thread.ThreadActivity
-import kotlin.test.assertFalse
 import org.junit.Before
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -32,8 +37,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -64,6 +73,18 @@ class MainActivityTest {
         assertEquals(listOf("Позвони мне", "Я: Буду в 7", "Код 1234", "[Фото]"), rows.map { it.preview.text.toString() })
         assertTrue(rows[0].title.isBold && !rows[1].title.isBold)
         assertPureBlackAndWhite(render(contentRoot(activity)))
+    }
+
+    @Test fun conversationRowsAreNoTallerThanATouchTargetSoTenFitTheA9() {
+        (1..8).forEach { i ->
+            FakeTelephonyProvider.sms(FakeTelephonyProvider.thread("Банк $i"), "Длинное сообщение номер $i, которое никак не уместится в одну строку на экране телефона", now - i * 86_400_000L, INBOX)
+        }
+        val activity = open()
+        render(contentRoot(activity))
+        val rows = rows(activity).filter { it.isShown }
+        val touchTarget = (TOUCH_TARGET_DP * activity.resources.displayMetrics.density).roundToInt()
+        assertTrue(rows.all { it.height <= touchTarget }, "${rows.map { it.height }} px")
+        assertTrue(rows.all { it.preview.lineCount == 1 })
     }
 
     @Test fun categoriesFilterConversations() {
@@ -143,23 +164,28 @@ class MainActivityTest {
         return rows(activity).map { it.title.text.toString() }
     }
 
-    @Test fun aLineSeparatesTheTopBarFromTheContentWhileComposeIsThere() {
+    @Test fun theListStartsAtTheTopAndThePageNumberBetweenComposeAndSearchOpensSettings() {
         TestData.makeDefaultSmsApp()
-        val root = contentRoot(open())
+        val activity = open()
+        val root = contentRoot(activity)
         val column = root.find<LinearLayout>().first { it.orientation == LinearLayout.VERTICAL && it.childCount > 2 }
-        val settings = root.find<InkButton>().single { it.contentDescription == "Настройки" }
-        val top = column.getChildAt(0)
-        assertTrue(settings.parent === top)
-        val line = column.getChildAt(1)
-        assertTrue(line.isShown && line.height in 1..10 && line.width == column.width, "${line.width}x${line.height}")
+        assertFalse(column.getChildAt(0).isShown)
+        render(root)
+        assertEquals(root.paddingTop, (visibleScreen(root).parent as View).top)
+        val actions = root.find<InkButton>().filter { it.isShown && it.contentDescription in listOf("Написать", "Настройки", "Поиск") }
+        val left = { view: View -> IntArray(2).also(view::getLocationInWindow)[0] }
+        assertEquals(listOf("Написать", "Настройки", "Поиск"), actions.sortedBy(left).map { it.contentDescription })
+        val settings = actions[1]
+        assertTrue(settings.text.contains("/"), settings.text.toString())
+        assertTrue(abs(left(settings) + settings.width / 2 - root.width / 2) <= 1, "settings centred at ${left(settings) + settings.width / 2}")
+        settings.performClick()
+        assertEquals(SettingsActivity::class.java.name, shadowOf(activity).nextStartedActivity.component?.className)
     }
 
     @Test fun withoutTheSmsRoleOffersToBecomeDefaultAndHidesCompose() {
         val root = contentRoot(open())
         assertTrue(root.find<InkButton>().single { it.text.toString() == "Сделать основным" }.isShown)
-        assertTrue(root.find<InkButton>().none { it.isShown && it.text.toString() == "Написать" })
-        val column = root.find<LinearLayout>().first { it.orientation == LinearLayout.VERTICAL && it.childCount > 2 }
-        assertFalse(column.getChildAt(1).isShown)
+        assertTrue(root.find<InkButton>().none { it.isShown && it.contentDescription == "Написать" })
     }
 
     @Test fun defaultAppShowsComposeAndDraftPreviews() {
@@ -168,7 +194,25 @@ class MainActivityTest {
         val activity = open()
         val root = contentRoot(activity)
         assertTrue(root.find<InkButton>().none { it.isShown && it.text.toString() == "Сделать основным" })
-        assertTrue(root.find<InkButton>().single { it.text.toString() == "Написать" }.isShown)
+        assertEquals(1, root.find<InkButton>().count { it.isShown && it.contentDescription == "Написать" })
         assertEquals("Черновик: Скоро буду", rows(activity).first().preview.text.toString())
+    }
+
+    @Test fun aLookChangedInAnotherAppRebuildsTheScreenOnReturnOnTheSameTab() {
+        val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
+        val shown = controller.get()
+        val other = tabLabels(shown).last()
+        openTab(shown, other)
+        controller.pause().stop()
+        context.inkPrefs().edit(commit = true) { putBoolean(InkStyle.PREF_INVERTED, true) }
+        controller.restart().start().resume()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotSame(shown, controller.get())
+        assertEquals(other, selectedTab(controller.get()))
+    }
+
+    private companion object {
+        // The list body of the Hisense A9 is 1131 px: ten rows of 48 dp and their dotted lines fit it.
+        const val TOUCH_TARGET_DP = 48f
     }
 }

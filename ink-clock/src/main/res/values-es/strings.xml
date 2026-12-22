@@ -79,6 +79,7 @@
     <string name="pomodoro_begin_break">Empezar descanso</string>
     <string name="pomodoro_skip_break">Saltar</string>
     <string name="pomodoro_today">Hoy %1$d de %2$d</string>
+    <string name="pomodoro_until_long_break">descanso largo en %1$d</string>
     <string name="pomodoro_work_done">Trabajo terminado</string>
     <string name="pomodoro_break_done">Descanso terminado</string>
     <string name="pomodoro_start_work">¿Empezar %1$d min de trabajo?</string>
@@ -109,4 +110,5 @@
     <string name="settings_haptic_keys">Teclado</string>
     <string name="about_license">Ink Clock es software libre bajo la GNU General Public License v3.</string>
     <string name="about_privacy">Ink Clock no tiene acceso a internet: no solicita el permiso INTERNET.</string>
+    <string name="settings_tab_clock">Reloj</string>
 </resources>

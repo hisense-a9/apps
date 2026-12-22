@@ -8,6 +8,7 @@
     <string name="page_next">Página siguiente</string>
     <string name="selected">Seleccionado</string>
     <string name="settings_display">Pantalla</string>
+    <string name="settings_general">General</string>
     <string name="settings_text_size">Tamaño del texto</string>
     <string name="settings_weight">Grosor de la fuente</string>
     <string name="weight_regular">Normal</string>
@@ -21,6 +22,12 @@
     <string name="colors_black_on_white">Negro sobre blanco</string>
     <string name="colors_white_on_black">Blanco sobre negro</string>
     <string name="settings_tab_labels">Nombres de pestañas</string>
+    <string name="tab_prev">Pestaña anterior</string>
+    <string name="tab_next">Pestaña siguiente</string>
+    <string name="editor_save">Guardar</string>
+    <string name="editor_cancel">Cancelar</string>
+    <string name="settings_tab_chosen_name">Nombre de la pestaña elegida</string>
+    <string name="settings_page_number_icon">Icono de ajustes bajo el número de página</string>
     <string name="on">Sí</string>
     <string name="off">No</string>
     <string name="settings_haptics">Vibración</string>
@@ -43,4 +50,11 @@
     <string name="erase">Borrar</string>
     <string name="prev_month">Mes anterior</string>
     <string name="next_month">Mes siguiente</string>
+    <string name="picking_count">Seleccionadas: %1$d</string>
+    <string name="picking_delete_question">¿Borrar %1$d?</string>
+    <string name="picking_select_all">Seleccionar todo</string>
+    <string name="picking_select_none">Quitar selección</string>
+    <string name="picking_delete">Borrar</string>
+    <string name="picking_cancel">Cancelar</string>
+    <string name="picking_delete_failed">No se pudo borrar: %1$d</string>
 </resources>
