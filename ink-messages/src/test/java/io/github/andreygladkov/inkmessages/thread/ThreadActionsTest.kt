@@ -1,5 +1,7 @@
 package io.github.andreygladkov.inkmessages.thread
 
+import io.github.andreygladkov.ink.letQuestionBeRead
+import io.github.andreygladkov.ink.ui.BubbleView
 import android.app.Application
 import android.content.ClipboardManager
 import android.content.Intent
@@ -143,6 +145,7 @@ class ThreadActionsTest {
         delete.performClick()
         assertEquals("Точно удалить?", delete.text.toString())
         assertEquals(3, FakeTelephonyProvider.sms.size)
+        letQuestionBeRead()
         delete.performClick()
         idleUntil { FakeTelephonyProvider.sms.isEmpty() }
         assertTrue(activity.isFinishing)
@@ -227,6 +230,7 @@ class ThreadActionsTest {
         val delete = menuItem(activity, "Удалить")
         delete.performClick()
         assertEquals("Удалить?", delete.text.toString())
+        letQuestionBeRead()
         delete.performClick()
         idleUntil { FakeTelephonyProvider.sms.none { it["_id"] == question } }
         idleUntil {

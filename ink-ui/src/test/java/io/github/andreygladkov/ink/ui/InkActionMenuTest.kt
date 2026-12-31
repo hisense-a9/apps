@@ -3,6 +3,8 @@ package io.github.andreygladkov.ink.ui
 import android.app.Activity
 import android.app.Application
 import android.graphics.Color
+import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.PopupWindow
@@ -12,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import io.github.andreygladkov.ink.R
 import io.github.andreygladkov.ink.assertPureBlackAndWhite
 import io.github.andreygladkov.ink.find
+import io.github.andreygladkov.ink.letQuestionBeRead
 import io.github.andreygladkov.ink.render
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -74,6 +77,9 @@ class InkActionMenuTest {
         row.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         assertTrue(row.measuredWidth <= popup()!!.width)
         row.performClick()
+        assertTrue(ran.isEmpty(), "a double tap comes before the question can be read")
+        letQuestionBeRead()
+        row.performClick()
         assertEquals(listOf("delete"), ran)
     }
 
@@ -106,6 +112,57 @@ class InkActionMenuTest {
         val question = InkActionMenu(activity, R.drawable.ic_delete, "Delete").apply { actions = listOf(move, move) }
         assertEquals(R.drawable.ic_delete, question.icon)
         assertEquals("Delete", question.contentDescription)
+    }
+
+    @Test fun whatDoesNotFitOverTheRowWaitsBehindTheLastLine() {
+        menu.actions = (1..12).map { number -> InkAction(0, "Action $number") { ran += "$number" } }
+        menu.layoutParams = FrameLayout.LayoutParams(100, 100, Gravity.BOTTOM)
+        shadowOf(Looper.getMainLooper()).idle()
+        val room = IntArray(2).also(menu::getLocationInWindow)[1]
+        menu.performClick()
+        val first = labels()
+        assertTrue(first.size in 3..11 && popup()!!.height <= room)
+        assertEquals("More", first.last())
+        rows().last().performClick()
+        assertTrue(popup()!!.isShowing && menu.isSelected)
+        assertEquals("Action ${first.size}", labels().first())
+        rows().first().performClick()
+        assertEquals(listOf("${first.size}"), ran)
+        assertFalse(menu.isSelected)
+    }
+
+    @Test fun aQuestionWiderThanTheScreenGoesOnToTheNextLine() {
+        val question = "Really delete it? " + "Nothing else will be lost. ".repeat(3).trim()
+        val lengthy = InkAction(R.drawable.ic_delete, "Delete", question) { ran += "delete" }
+        shadowOf(Looper.getMainLooper()).idle()
+        listOf(listOf(lengthy), listOf(move, lengthy)).forEach { actions ->
+            menu.actions = actions
+            menu.performClick()
+            val block = popup()!!
+            assertTrue(block.width < menu.rootView.width)
+            if (actions.size > 1) rows().last().performClick()
+            render(block.contentView, block.width, block.height)
+            val row = rows().last()
+            assertEquals(question, row.text.toString())
+            assertTrue(row.lineCount > 1 && row.layout.height <= row.height - row.paddingTop - row.paddingBottom)
+            assertTrue(row.bottom <= block.height)
+            block.dismiss()
+        }
+    }
+
+    @Test fun roomIsKeptForEveryLineOfAQuestionOfAnyLength() {
+        shadowOf(Looper.getMainLooper()).idle()
+        (1..60).forEach { length ->
+            val question = "Delete? " + "a ".repeat(length).trim()
+            menu.actions = listOf(move, InkAction(R.drawable.ic_delete, "Delete", question) {})
+            menu.performClick()
+            val block = popup()!!
+            rows().last().performClick()
+            render(block.contentView, block.width, block.height)
+            val row = rows().last()
+            assertTrue(row.layout.height <= row.height - row.paddingTop - row.paddingBottom, "$length letters")
+            block.dismiss()
+        }
     }
 
     @Test fun theBlockIsPureBlackAndWhite() {

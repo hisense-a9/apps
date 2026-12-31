@@ -3,6 +3,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        maven("https://maven.mozilla.org/maven2") {
+            content { includeGroup("org.mozilla.geckoview") }
+        }
     }
 }
 
@@ -13,9 +16,11 @@ include(":ink-messages")
 include(":ink-clock")
 include(":ink-calculator")
 include(":ink-launcher")
-include(":ink-weather")
 include(":ink-gallery")
 include(":ink-tasks")
 include(":ink-calendar")
 include(":ink-notes")
 include(":ink-music")
+include(":ink-chats")
+include(":ink-chats:tdlib")
+include(":ink-browser")
